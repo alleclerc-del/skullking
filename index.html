@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Skull King - Calculateur de scores</title>
+  <title>Skull King – Édition grand écran</title>
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="https://skull-king-calculator.com/favicon.svg" />
@@ -19,13 +19,13 @@
 
   <!-- Open Graph (partage réseaux sociaux) -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Skull King - Calculateur de scores" />
+  <meta property="og:title" content="Skull King – Édition grand écran" />
   <meta property="og:description" content="Calculateur de scores pour le jeu de cartes Skull King. Suivez facilement les points de chaque manche, gérez les bonus et déterminez le grand vainqueur." />
   <meta property="og:locale" content="fr_FR" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Skull King - Calculateur de scores" />
+  <meta name="twitter:title" content="Skull King – Édition grand écran" />
   <meta name="twitter:description" content="Calculateur de scores pour le jeu de cartes Skull King. Gérez les bonus et suivez les scores manche par manche." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -442,7 +442,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <!-- Title -->
       <div class="text-center mb-8">
         <div class="text-5xl mb-2">☠️</div>
-        <h1 class="pirate-font text-5xl gold-text" style="text-shadow: 0 0 30px rgba(212,175,55,0.4)">Skull King</h1>
+        <h1 class="pirate-font text-5xl gold-text" style="text-shadow: 0 0 30px rgba(212,175,55,0.4)">Skull King <span class="text-2xl">– Édition grand écran</span></h1>
         <p class="text-lg muted mt-1">{{ t('subtitle') }}</p>
       </div>
 
@@ -577,6 +577,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <h2 class="pirate-font text-3xl gold-text" style="text-shadow:0 0 15px rgba(212,175,55,0.35)">
             {{ tpl('roundLabel', {n: currentRound}) }}
           </h2>
+          <div class="text-xs gold-text mt-1">Édition grand écran</div>
         </div>
         <button class="btn-secondary scores-toggle px-3 py-2 rounded-lg text-sm" @click="showScores = !showScores">
           {{ showScores ? t('hideScores') : t('showScores') }}
