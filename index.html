@@ -584,6 +584,20 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </button>
       </div>
 
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+        <span class="text-sm" style="color:#c4b8a0;white-space:nowrap">⏱ {{ t('totalTimer') }} <strong class="gold-text">{{ totalTimer }}</strong></span>
+        <span class="text-sm" style="color:#c4b8a0;white-space:nowrap">⏱ {{ t('roundTimer') }} <strong class="gold-text">{{ roundTimer }}</strong></span>
+        <button
+          type="button"
+          class="btn-secondary px-3 py-2 rounded-lg text-sm"
+          style="min-height:44px"
+          :disabled="!wakeLockSupported"
+          :aria-pressed="wakeLockEnabled"
+          @click="toggleWakeLock"
+        >🔆 {{ !wakeLockSupported ? t('wakeLockUnsupported') : (wakeLockEnabled ? t('wakeLockOn') : t('wakeLockOff')) }}</button>
+      </div>
+      <p v-if="wakeLockError" class="text-center text-xs muted mb-2">{{ wakeLockError }}</p>
+
       <div class="view-switcher" role="group" :aria-label="t('viewLabel')">
         <span class="view-switcher-label">{{ t('viewLabel') }}</span>
         <button type="button" class="view-btn" :class="{ active: viewMode === 'auto' }" :aria-pressed="viewMode === 'auto'" @click="viewMode = 'auto'">{{ t('viewAuto') }}</button>
@@ -1123,6 +1137,12 @@ const translations = {
     viewColumns: 'Colonnes',
     viewGrid: 'Grille',
     viewCompact: 'Compacte',
+    totalTimer: 'Temps total',
+    roundTimer: 'Temps manche',
+    wakeLockOff: 'Garder l’écran allumé',
+    wakeLockOn: 'Écran allumé',
+    wakeLockUnsupported: 'Veille non disponible',
+    wakeLockError: 'Impossible de garder l’écran allumé',
     abandonBtn: '⛵ Abandonner la partie',
     currentRanking: 'Classement actuel',
     starterTitle: 'Commence la manche',
@@ -1211,6 +1231,12 @@ const translations = {
     viewColumns: 'Columns',
     viewGrid: 'Grid',
     viewCompact: 'Compact',
+    totalTimer: 'Total time',
+    roundTimer: 'Round time',
+    wakeLockOff: 'Keep screen awake',
+    wakeLockOn: 'Screen awake',
+    wakeLockUnsupported: 'Wake lock unavailable',
+    wakeLockError: 'Could not keep screen awake',
     abandonBtn: '⛵ Abandon game',
     currentRanking: 'Current standings',
     starterTitle: 'Starts this round',
@@ -1299,6 +1325,12 @@ const translations = {
     viewColumns: 'Columnas',
     viewGrid: 'Cuadrícula',
     viewCompact: 'Compacta',
+    totalTimer: 'Tiempo total',
+    roundTimer: 'Tiempo de ronda',
+    wakeLockOff: 'Mantener pantalla activa',
+    wakeLockOn: 'Pantalla activa',
+    wakeLockUnsupported: 'Bloqueo de pantalla no disponible',
+    wakeLockError: 'No se pudo mantener la pantalla activa',
     abandonBtn: '⛵ Abandonar partida',
     currentRanking: 'Clasificación actual',
     starterTitle: 'Empieza esta ronda',
@@ -1387,6 +1419,12 @@ const translations = {
     viewColumns: "Colonne",
     viewGrid: "Griglia",
     viewCompact: "Compatta",
+    totalTimer: "Tempo totale",
+    roundTimer: "Tempo del round",
+    wakeLockOff: "Mantieni schermo acceso",
+    wakeLockOn: "Schermo acceso",
+    wakeLockUnsupported: "Blocco schermo non disponibile",
+    wakeLockError: "Impossibile mantenere lo schermo acceso",
     abandonBtn: "⛵ Abbandona la partita",
     currentRanking: "Classifica attuale",
     starterTitle: "Inizia questo round",
@@ -1472,17 +1510,26 @@ createApp({
     const viewMode = ref('auto');
     const viewportWidth = ref(window.innerWidth);
     const viewportHeight = ref(window.innerHeight);
+    const gameStartedAt = ref(null);
+    const roundStartedAt = ref(null);
+    const timerNow = ref(Date.now());
     const showLeaveModal = ref(false);
     const leaveModalAction = ref(null);
     const showRoundWarning = ref(false);
     const lang = ref(localStorage.getItem('skLang') || 'fr');
     let confettiFrame = null;
+    let timerInterval = null;
+    let wakeLockSentinel = null;
 
     const regulars = reactive(loadRegulars());
     const editRegulars = ref(false);
     const pastGames = reactive(loadPastGames());
     const showResetModal = ref(false);
     const showRules = ref(false);
+    const wakeLockEnabled = ref(false);
+    const wakeLockActive = ref(false);
+    const wakeLockSupported = ref(typeof navigator !== 'undefined' && 'wakeLock' in navigator);
+    const wakeLockError = ref('');
     const rulesSections = computed(() => RULES[lang.value] || RULES.fr);
     const openMore = ref(null);
 
@@ -1512,6 +1559,102 @@ createApp({
       viewportWidth.value = window.innerWidth;
       viewportHeight.value = window.innerHeight;
     }
+
+    function formatDuration(start, end) {
+      if (start === null || start === undefined) return '00:00';
+      const totalSeconds = Math.max(0, Math.floor((end - start) / 1000));
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      const formattedMinutes = String(minutes).padStart(2, '0');
+      const formattedSeconds = String(seconds).padStart(2, '0');
+      if (hours > 0) {
+        return String(hours).padStart(2, '0') + ':' + formattedMinutes + ':' + formattedSeconds;
+      }
+      return formattedMinutes + ':' + formattedSeconds;
+    }
+
+    function startGameTimers() {
+      const timestamp = Date.now();
+      gameStartedAt.value = timestamp;
+      roundStartedAt.value = timestamp;
+      timerNow.value = timestamp;
+      if (timerInterval !== null) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timerNow.value = Date.now();
+      }, 1000);
+    }
+
+    function stopGameTimers() {
+      timerNow.value = Date.now();
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function resetRoundTimer() {
+      roundStartedAt.value = Date.now();
+      timerNow.value = roundStartedAt.value;
+    }
+
+    async function acquireWakeLock() {
+      if (!wakeLockSupported.value || wakeLockSentinel) return;
+      try {
+        const sentinel = await navigator.wakeLock.request('screen');
+        if (!wakeLockEnabled.value || phase.value !== 'playing') {
+          Promise.resolve(sentinel.release()).catch(() => {});
+          return;
+        }
+        wakeLockSentinel = sentinel;
+        wakeLockActive.value = true;
+        wakeLockError.value = '';
+        sentinel.addEventListener('release', () => {
+          if (wakeLockSentinel === sentinel) {
+            wakeLockSentinel = null;
+            wakeLockActive.value = false;
+          }
+        });
+      } catch (e) {
+        wakeLockActive.value = false;
+        if (wakeLockEnabled.value) wakeLockError.value = t('wakeLockError');
+      }
+    }
+
+    function releaseWakeLock() {
+      wakeLockEnabled.value = false;
+      wakeLockActive.value = false;
+      wakeLockError.value = '';
+      if (wakeLockSentinel) {
+        const sentinel = wakeLockSentinel;
+        wakeLockSentinel = null;
+        Promise.resolve(sentinel.release()).catch(() => {});
+      }
+    }
+
+    async function toggleWakeLock() {
+      if (!wakeLockSupported.value) {
+        wakeLockError.value = t('wakeLockUnsupported');
+        return;
+      }
+      if (wakeLockEnabled.value) {
+        releaseWakeLock();
+        return;
+      }
+      wakeLockEnabled.value = true;
+      wakeLockError.value = '';
+      await acquireWakeLock();
+      if (!wakeLockActive.value) wakeLockEnabled.value = false;
+    }
+
+    async function handleVisibilityChange() {
+      if (document.visibilityState !== 'visible' || !wakeLockEnabled.value || phase.value !== 'playing' || wakeLockSentinel) return;
+      await acquireWakeLock();
+      if (!wakeLockActive.value) wakeLockEnabled.value = false;
+    }
+
+    const totalTimer = computed(() => formatDuration(gameStartedAt.value, timerNow.value));
+    const roundTimer = computed(() => formatDuration(roundStartedAt.value, timerNow.value));
 
     document.documentElement.lang = lang.value;
 
@@ -1614,6 +1757,7 @@ createApp({
       });
       showScores.value = false;
       phase.value = 'playing';
+      startGameTimers();
     }
 
     function toggleBonusPanel(id) {
@@ -1699,6 +1843,8 @@ createApp({
 
       if (currentRound.value >= 10) {
         recordGame();
+        stopGameTimers();
+        releaseWakeLock();
         phase.value = 'recap';
       } else {
         currentRound.value++;
@@ -1706,6 +1852,7 @@ createApp({
           initInputs(p.id);
           openBonus[p.id] = false;
         });
+        resetRoundTimer();
       }
     }
 
@@ -1721,6 +1868,7 @@ createApp({
           initInputs(p.id);
         }
       });
+      resetRoundTimer();
     }
 
     // ---- Computed ----
@@ -1800,6 +1948,11 @@ createApp({
     }
 
     function newGame() {
+      stopGameTimers();
+      releaseWakeLock();
+      gameStartedAt.value = null;
+      roundStartedAt.value = null;
+      timerNow.value = Date.now();
       players.splice(0);
       history.splice(0);
       currentRound.value = 1;
@@ -1919,6 +2072,7 @@ createApp({
       window.addEventListener('beforeunload', handleBeforeUnload);
       window.addEventListener('keydown', handleKeyboardRefresh);
       window.addEventListener('resize', updateViewport);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
       document.addEventListener('touchstart', handleTouchStart, { passive: true });
       document.addEventListener('touchmove', handleTouchMove, { passive: false });
     });
@@ -1926,15 +2080,18 @@ createApp({
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('keydown', handleKeyboardRefresh);
       window.removeEventListener('resize', updateViewport);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('touchstart', handleTouchStart);
       document.removeEventListener('touchmove', handleTouchMove);
+      stopGameTimers();
+      releaseWakeLock();
       setRefreshLock(false);
     });
 
     return {
       phase, extensionEnabled, bonusAlwaysEnabled, newPlayerName, players,
       currentRound, history, roundInputs, openBonus, showScores,
-      viewMode, effectiveViewMode, gridColumns,
+      viewMode, effectiveViewMode, gridColumns, totalTimer, roundTimer,
       showLeaveModal, leaveModalAction, showRoundWarning, lang,
       t, tpl, setLang,
       addPlayer, removePlayer, startGame, toggleBonusPanel,
@@ -1944,6 +2101,7 @@ createApp({
       regulars, editRegulars, isSeated, tapRegular, movePlayer, setTricks, openMore, recentRounds,
       pastGames, pastGamesRecent, palmares, showResetModal, resetPastGames, formatDate,
       showRules, rulesSections,
+      wakeLockEnabled, wakeLockSupported, wakeLockError, toggleWakeLock,
     };
   }
 }).mount('#app');
