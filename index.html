@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Skull King - Calculateur de scores</title>
+  <title>Skull King – Édition grand écran</title>
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="https://skull-king-calculator.com/favicon.svg" />
@@ -19,13 +19,13 @@
 
   <!-- Open Graph (partage réseaux sociaux) -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Skull King - Calculateur de scores" />
+  <meta property="og:title" content="Skull King – Édition grand écran" />
   <meta property="og:description" content="Calculateur de scores pour le jeu de cartes Skull King. Suivez facilement les points de chaque manche, gérez les bonus et déterminez le grand vainqueur." />
   <meta property="og:locale" content="fr_FR" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Skull King - Calculateur de scores" />
+  <meta name="twitter:title" content="Skull King – Édition grand écran" />
   <meta name="twitter:description" content="Calculateur de scores pour le jeu de cartes Skull King. Gérez les bonus et suivez les scores manche par manche." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -335,23 +335,57 @@
       overflow: hidden; text-overflow: ellipsis; font-size: 0.85rem;
     }
     .player-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 24px; }
+    .player-content { min-width: 0; }
 
-    /* iPad : panneau toujours visible (min-height exclut l'iPhone en paysage) */
-    @media (min-width: 700px) and (min-height: 600px) {
-      .app-shell.wide { max-width: 1366px; }
-      .side-panel, .side-panel.open {
-        display: flex; flex-direction: column; gap: 8px;
-        position: sticky; top: 0; z-index: 20;
-        max-height: 42vh; background: #0b1424;
-      }
-      .side-panel .history-scroll { min-height: 0; }
-      .scores-toggle { visibility: hidden; }
-      .player-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; }
+    .view-switcher {
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+      gap: 6px; margin: 4px 0 12px;
     }
-    /* iPad en paysage : panneau à droite */
+    .view-switcher-label { color: #6b7a99; font-size: 0.9rem; margin-right: 4px; }
+    .view-btn {
+      min-height: 44px; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+      border: 1px solid rgba(212,175,55,0.3); background: rgba(212,175,55,0.05);
+      color: #e2d8c0; font-size: 0.95rem; transition: background 0.2s, color 0.2s;
+    }
+    .view-btn:hover { background: rgba(212,175,55,0.18); }
+    .view-btn.active { background: #d4af37; border-color: #d4af37; color: #070d1a; }
+
+    .app-shell.wide { max-width: 1366px; }
+    .app-shell.wide.columns-mode { max-width: 1600px; }
+    .play-layout.view-grid,
+    .play-layout.view-columns { display: flex; flex-direction: column; gap: 16px; }
+    .play-layout.view-grid .player-content,
+    .play-layout.view-columns .player-content { order: 1; }
+    .play-layout.view-grid .side-panel,
+    .play-layout.view-columns .side-panel {
+      order: 2; display: flex; flex-direction: column; gap: 8px;
+      position: static; max-height: none; margin: 0; background: #0b1424;
+    }
+    .play-layout.view-grid .scores-toggle,
+    .play-layout.view-columns .scores-toggle { visibility: hidden; }
+    .play-layout.view-grid .side-panel .history-scroll,
+    .play-layout.view-columns .side-panel .history-scroll { min-height: 0; }
+    .play-layout.view-grid .player-grid {
+      grid-template-columns: repeat(var(--grid-columns, 1), minmax(0, 1fr));
+      align-items: start;
+    }
+    .play-layout.view-columns .player-grid {
+      display: flex; align-items: stretch; overflow-x: auto;
+      padding-bottom: 8px; overscroll-behavior-x: contain;
+    }
+    .play-layout.view-columns .player-card { flex: 1 0 240px; min-width: 0; }
+    .play-layout.view-columns .side-panel .history-scroll { max-height: 240px; }
+
     @media (min-width: 1000px) and (min-height: 600px) {
-      .play-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
-      .side-panel, .side-panel.open { order: 2; top: 12px; max-height: calc(100vh - 24px); margin-bottom: 0; }
+      .play-layout.view-grid {
+        display: grid; grid-template-columns: minmax(0, 1fr) 400px;
+        gap: 16px; align-items: start;
+      }
+      .play-layout.view-grid .player-content { grid-column: 1; grid-row: 1; }
+      .play-layout.view-grid .side-panel {
+        grid-column: 2; grid-row: 1; position: sticky; top: 12px; z-index: 20;
+        max-height: calc(100vh - 24px);
+      }
     }
   </style>
   <!-- Tailwind CSS compilé (à régénérer si de nouvelles classes sont ajoutées) -->
@@ -401,14 +435,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     >{{ l.toUpperCase() }}</button>
   </div>
 
-  <div class="app-shell" :class="{ wide: phase === 'playing' }">
+  <div class="app-shell" :class="{ wide: phase === 'playing' && effectiveViewMode !== 'compact', 'columns-mode': phase === 'playing' && effectiveViewMode === 'columns' }">
 
     <!-- ==================== PHASE 1: SETUP ==================== -->
     <div v-if="phase === 'setup'" class="fade-in">
       <!-- Title -->
       <div class="text-center mb-8">
         <div class="text-5xl mb-2">☠️</div>
-        <h1 class="pirate-font text-5xl gold-text" style="text-shadow: 0 0 30px rgba(212,175,55,0.4)">Skull King</h1>
+        <h1 class="pirate-font text-5xl gold-text" style="text-shadow: 0 0 30px rgba(212,175,55,0.4)">Skull King <span class="text-2xl">– Édition grand écran</span></h1>
         <p class="text-lg muted mt-1">{{ t('subtitle') }}</p>
       </div>
 
@@ -543,11 +577,35 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <h2 class="pirate-font text-3xl gold-text" style="text-shadow:0 0 15px rgba(212,175,55,0.35)">
             {{ tpl('roundLabel', {n: currentRound}) }}
           </h2>
+          <div class="text-xs gold-text mt-1">Édition grand écran</div>
         </div>
         <button class="btn-secondary scores-toggle px-3 py-2 rounded-lg text-sm" @click="showScores = !showScores">
           {{ showScores ? t('hideScores') : t('showScores') }}
         </button>
       </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+        <span class="text-sm" style="color:#c4b8a0;white-space:nowrap">⏱ {{ t('totalTimer') }} <strong class="gold-text">{{ totalTimer }}</strong></span>
+        <span class="text-sm" style="color:#c4b8a0;white-space:nowrap">⏱ {{ t('roundTimer') }} <strong class="gold-text">{{ roundTimer }}</strong></span>
+        <button
+          type="button"
+          class="btn-secondary px-3 py-2 rounded-lg text-sm"
+          style="min-height:44px"
+          :disabled="!wakeLockSupported"
+          :aria-pressed="wakeLockEnabled"
+          @click="toggleWakeLock"
+        >🔆 {{ !wakeLockSupported ? t('wakeLockUnsupported') : (wakeLockEnabled ? t('wakeLockOn') : t('wakeLockOff')) }}</button>
+      </div>
+      <p v-if="wakeLockError" class="text-center text-xs muted mb-2">{{ wakeLockError }}</p>
+
+      <div class="view-switcher" role="group" :aria-label="t('viewLabel')">
+        <span class="view-switcher-label">{{ t('viewLabel') }}</span>
+        <button type="button" class="view-btn" :class="{ active: viewMode === 'auto' }" :aria-pressed="viewMode === 'auto'" @click="viewMode = 'auto'">{{ t('viewAuto') }}</button>
+        <button type="button" class="view-btn" :class="{ active: viewMode === 'columns' }" :aria-pressed="viewMode === 'columns'" @click="viewMode = 'columns'">{{ t('viewColumns') }}</button>
+        <button type="button" class="view-btn" :class="{ active: viewMode === 'grid' }" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'">{{ t('viewGrid') }}</button>
+        <button type="button" class="view-btn" :class="{ active: viewMode === 'compact' }" :aria-pressed="viewMode === 'compact'" @click="viewMode = 'compact'">{{ t('viewCompact') }}</button>
+      </div>
+
       <!-- Abandon button -->
       <div class="flex justify-center mb-4">
         <button class="btn-danger text-sm px-4 py-1.5 rounded-lg" @click="confirmLeave(newGame)" style="font-family:'Pirata One',cursive;letter-spacing:0.05em;font-size:0.82rem">
@@ -555,7 +613,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </button>
       </div>
 
-      <div class="play-layout">
+      <div class="play-layout" :class="'view-' + effectiveViewMode">
 
       <!-- Classement + dernières manches (toujours visible sur iPad) -->
       <aside class="side-panel scores-panel" :class="{ open: showScores }">
@@ -590,9 +648,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </div>
       </aside>
 
-      <div>
+      <div class="player-content">
       <!-- Player cards -->
-      <div class="player-grid">
+      <div class="player-grid" :style="{ '--grid-columns': gridColumns }">
         <div v-for="p in players" :key="p.id" class="player-card fade-in">
           <!-- Card header -->
           <div class="flex items-center gap-3 p-3 pb-2">
@@ -1074,6 +1132,17 @@ const translations = {
     roundLabel: 'Manche {n}/10',
     hideScores: 'Masquer',
     showScores: 'Scores',
+    viewLabel: 'Affichage',
+    viewAuto: 'Auto',
+    viewColumns: 'Colonnes',
+    viewGrid: 'Grille',
+    viewCompact: 'Compacte',
+    totalTimer: 'Temps total',
+    roundTimer: 'Temps manche',
+    wakeLockOff: 'Garder l’écran allumé',
+    wakeLockOn: 'Écran allumé',
+    wakeLockUnsupported: 'Veille non disponible',
+    wakeLockError: 'Impossible de garder l’écran allumé',
     abandonBtn: '⛵ Abandonner la partie',
     currentRanking: 'Classement actuel',
     starterTitle: 'Commence la manche',
@@ -1157,6 +1226,17 @@ const translations = {
     roundLabel: 'Round {n}/10',
     hideScores: 'Hide',
     showScores: 'Scores',
+    viewLabel: 'Layout',
+    viewAuto: 'Auto',
+    viewColumns: 'Columns',
+    viewGrid: 'Grid',
+    viewCompact: 'Compact',
+    totalTimer: 'Total time',
+    roundTimer: 'Round time',
+    wakeLockOff: 'Keep screen awake',
+    wakeLockOn: 'Screen awake',
+    wakeLockUnsupported: 'Wake lock unavailable',
+    wakeLockError: 'Could not keep screen awake',
     abandonBtn: '⛵ Abandon game',
     currentRanking: 'Current standings',
     starterTitle: 'Starts this round',
@@ -1240,6 +1320,17 @@ const translations = {
     roundLabel: 'Ronda {n}/10',
     hideScores: 'Ocultar',
     showScores: 'Puntos',
+    viewLabel: 'Vista',
+    viewAuto: 'Auto',
+    viewColumns: 'Columnas',
+    viewGrid: 'Cuadrícula',
+    viewCompact: 'Compacta',
+    totalTimer: 'Tiempo total',
+    roundTimer: 'Tiempo de ronda',
+    wakeLockOff: 'Mantener pantalla activa',
+    wakeLockOn: 'Pantalla activa',
+    wakeLockUnsupported: 'Bloqueo de pantalla no disponible',
+    wakeLockError: 'No se pudo mantener la pantalla activa',
     abandonBtn: '⛵ Abandonar partida',
     currentRanking: 'Clasificación actual',
     starterTitle: 'Empieza esta ronda',
@@ -1323,6 +1414,17 @@ const translations = {
     roundLabel: "Round {n}/10",
     hideScores: "Nascondi",
     showScores: "Punti",
+    viewLabel: "Visualizzazione",
+    viewAuto: "Auto",
+    viewColumns: "Colonne",
+    viewGrid: "Griglia",
+    viewCompact: "Compatta",
+    totalTimer: "Tempo totale",
+    roundTimer: "Tempo del round",
+    wakeLockOff: "Mantieni schermo acceso",
+    wakeLockOn: "Schermo acceso",
+    wakeLockUnsupported: "Blocco schermo non disponibile",
+    wakeLockError: "Impossibile mantenere lo schermo acceso",
     abandonBtn: "⛵ Abbandona la partita",
     currentRanking: "Classifica attuale",
     starterTitle: "Inizia questo round",
@@ -1405,17 +1507,29 @@ createApp({
     const roundInputs = reactive({});
     const openBonus = reactive({});
     const showScores = ref(false);
+    const viewMode = ref('auto');
+    const viewportWidth = ref(window.innerWidth);
+    const viewportHeight = ref(window.innerHeight);
+    const gameStartedAt = ref(null);
+    const roundStartedAt = ref(null);
+    const timerNow = ref(Date.now());
     const showLeaveModal = ref(false);
     const leaveModalAction = ref(null);
     const showRoundWarning = ref(false);
     const lang = ref(localStorage.getItem('skLang') || 'fr');
     let confettiFrame = null;
+    let timerInterval = null;
+    let wakeLockSentinel = null;
 
     const regulars = reactive(loadRegulars());
     const editRegulars = ref(false);
     const pastGames = reactive(loadPastGames());
     const showResetModal = ref(false);
     const showRules = ref(false);
+    const wakeLockEnabled = ref(false);
+    const wakeLockActive = ref(false);
+    const wakeLockSupported = ref(typeof navigator !== 'undefined' && 'wakeLock' in navigator);
+    const wakeLockError = ref('');
     const rulesSections = computed(() => RULES[lang.value] || RULES.fr);
     const openMore = ref(null);
 
@@ -1440,6 +1554,107 @@ createApp({
       localStorage.setItem('skLang', l);
       document.documentElement.lang = l;
     }
+
+    function updateViewport() {
+      viewportWidth.value = window.innerWidth;
+      viewportHeight.value = window.innerHeight;
+    }
+
+    function formatDuration(start, end) {
+      if (start === null || start === undefined) return '00:00';
+      const totalSeconds = Math.max(0, Math.floor((end - start) / 1000));
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      const formattedMinutes = String(minutes).padStart(2, '0');
+      const formattedSeconds = String(seconds).padStart(2, '0');
+      if (hours > 0) {
+        return String(hours).padStart(2, '0') + ':' + formattedMinutes + ':' + formattedSeconds;
+      }
+      return formattedMinutes + ':' + formattedSeconds;
+    }
+
+    function startGameTimers() {
+      const timestamp = Date.now();
+      gameStartedAt.value = timestamp;
+      roundStartedAt.value = timestamp;
+      timerNow.value = timestamp;
+      if (timerInterval !== null) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timerNow.value = Date.now();
+      }, 1000);
+    }
+
+    function stopGameTimers() {
+      timerNow.value = Date.now();
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function resetRoundTimer() {
+      roundStartedAt.value = Date.now();
+      timerNow.value = roundStartedAt.value;
+    }
+
+    async function acquireWakeLock() {
+      if (!wakeLockSupported.value || wakeLockSentinel) return;
+      try {
+        const sentinel = await navigator.wakeLock.request('screen');
+        if (!wakeLockEnabled.value || phase.value !== 'playing') {
+          Promise.resolve(sentinel.release()).catch(() => {});
+          return;
+        }
+        wakeLockSentinel = sentinel;
+        wakeLockActive.value = true;
+        wakeLockError.value = '';
+        sentinel.addEventListener('release', () => {
+          if (wakeLockSentinel === sentinel) {
+            wakeLockSentinel = null;
+            wakeLockActive.value = false;
+          }
+        });
+      } catch (e) {
+        wakeLockActive.value = false;
+        if (wakeLockEnabled.value) wakeLockError.value = t('wakeLockError');
+      }
+    }
+
+    function releaseWakeLock() {
+      wakeLockEnabled.value = false;
+      wakeLockActive.value = false;
+      wakeLockError.value = '';
+      if (wakeLockSentinel) {
+        const sentinel = wakeLockSentinel;
+        wakeLockSentinel = null;
+        Promise.resolve(sentinel.release()).catch(() => {});
+      }
+    }
+
+    async function toggleWakeLock() {
+      if (!wakeLockSupported.value) {
+        wakeLockError.value = t('wakeLockUnsupported');
+        return;
+      }
+      if (wakeLockEnabled.value) {
+        releaseWakeLock();
+        return;
+      }
+      wakeLockEnabled.value = true;
+      wakeLockError.value = '';
+      await acquireWakeLock();
+      if (!wakeLockActive.value) wakeLockEnabled.value = false;
+    }
+
+    async function handleVisibilityChange() {
+      if (document.visibilityState !== 'visible' || !wakeLockEnabled.value || phase.value !== 'playing' || wakeLockSentinel) return;
+      await acquireWakeLock();
+      if (!wakeLockActive.value) wakeLockEnabled.value = false;
+    }
+
+    const totalTimer = computed(() => formatDuration(gameStartedAt.value, timerNow.value));
+    const roundTimer = computed(() => formatDuration(roundStartedAt.value, timerNow.value));
 
     document.documentElement.lang = lang.value;
 
@@ -1542,6 +1757,7 @@ createApp({
       });
       showScores.value = false;
       phase.value = 'playing';
+      startGameTimers();
     }
 
     function toggleBonusPanel(id) {
@@ -1627,6 +1843,8 @@ createApp({
 
       if (currentRound.value >= 10) {
         recordGame();
+        stopGameTimers();
+        releaseWakeLock();
         phase.value = 'recap';
       } else {
         currentRound.value++;
@@ -1634,6 +1852,7 @@ createApp({
           initInputs(p.id);
           openBonus[p.id] = false;
         });
+        resetRoundTimer();
       }
     }
 
@@ -1649,6 +1868,7 @@ createApp({
           initInputs(p.id);
         }
       });
+      resetRoundTimer();
     }
 
     // ---- Computed ----
@@ -1674,6 +1894,22 @@ createApp({
     const recentRounds = computed(() =>
       history.map((round, i) => ({ n: i + 1, round })).reverse()
     );
+
+    const effectiveViewMode = computed(() => {
+      if (viewMode.value !== 'auto') return viewMode.value;
+      const isSmallScreen = viewportWidth.value < 700 || viewportHeight.value < 600;
+      if (isSmallScreen) return 'compact';
+      return viewportWidth.value >= 1100 ? 'columns' : 'grid';
+    });
+
+    const gridColumns = computed(() => {
+      const count = players.length;
+      if (count <= 1) return 1;
+      const isWideScreen = viewportWidth.value >= 700 && viewportHeight.value >= 600;
+      if (!isWideScreen) return 1;
+      if (count <= 4) return 2;
+      return viewportWidth.value >= 1500 ? 3 : 2;
+    });
 
     const pastGamesRecent = computed(() => [...pastGames].reverse());
 
@@ -1712,6 +1948,11 @@ createApp({
     }
 
     function newGame() {
+      stopGameTimers();
+      releaseWakeLock();
+      gameStartedAt.value = null;
+      roundStartedAt.value = null;
+      timerNow.value = Date.now();
       players.splice(0);
       history.splice(0);
       currentRound.value = 1;
@@ -1830,20 +2071,27 @@ createApp({
     onMounted(() => {
       window.addEventListener('beforeunload', handleBeforeUnload);
       window.addEventListener('keydown', handleKeyboardRefresh);
+      window.addEventListener('resize', updateViewport);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
       document.addEventListener('touchstart', handleTouchStart, { passive: true });
       document.addEventListener('touchmove', handleTouchMove, { passive: false });
     });
     onUnmounted(() => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('keydown', handleKeyboardRefresh);
+      window.removeEventListener('resize', updateViewport);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('touchstart', handleTouchStart);
       document.removeEventListener('touchmove', handleTouchMove);
+      stopGameTimers();
+      releaseWakeLock();
       setRefreshLock(false);
     });
 
     return {
       phase, extensionEnabled, bonusAlwaysEnabled, newPlayerName, players,
       currentRound, history, roundInputs, openBonus, showScores,
+      viewMode, effectiveViewMode, gridColumns, totalTimer, roundTimer,
       showLeaveModal, leaveModalAction, showRoundWarning, lang,
       t, tpl, setLang,
       addPlayer, removePlayer, startGame, toggleBonusPanel,
@@ -1853,6 +2101,7 @@ createApp({
       regulars, editRegulars, isSeated, tapRegular, movePlayer, setTricks, openMore, recentRounds,
       pastGames, pastGamesRecent, palmares, showResetModal, resetPastGames, formatDate,
       showRules, rulesSections,
+      wakeLockEnabled, wakeLockSupported, wakeLockError, toggleWakeLock,
     };
   }
 }).mount('#app');
