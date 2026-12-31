@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Skull King - Calculateur de scores</title>
+
+  <link rel="icon" type="image/svg+xml" href="https://skull-king-calculator.com/favicon.svg" />
+  <link rel="apple-touch-icon" href="https://skull-king-calculator.com/favicon.svg" />
+  <meta name="description" content="Calculateur de scores (extension incluse) pour le jeu de cartes Skull King." />
+  <meta name="theme-color" content="#0d1f3c" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(ellipse at top, #0d1f3c 0%, #070d1a 70%);
+      min-height: 100dvh;
+      font-family: 'Pirata One', cursive;
+      color: #e2d8c0;
+      letter-spacing: 0.02em;
+    }
+
+    /* Police lisible pour les chiffres et labels denses */
+    .ui-font, .num-font, input, button, th, td {
+      font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+      font-synthesis-weight: none;
+    }
+    .pirate-font { font-family: 'Pirata One', cursive; }
+    .num-font { font-variant-numeric: tabular-nums; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070d1a; }
+    ::-webkit-scrollbar-thumb { background: rgba(212,175,55,0.4); border-radius: 3px; }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+
+    .card {
+      background: linear-gradient(145deg, #0f1a2e, #162035);
+      border: 1px solid rgba(212,175,55,0.25);
+      border-radius: 12px;
+    }
+    .card-gold {
+      border: 1px solid rgba(212,175,55,0.5);
+      box-shadow: 0 0 20px rgba(212,175,55,0.08);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #b8962e, #d4af37, #c9a52c);
+      color: #070d1a;
+      font-weight: 800;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn-primary:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: rgba(212,175,55,0.1);
+      border: 1px solid rgba(212,175,55,0.35);
+      color: #d4af37;
+      font-weight: 700;
+      transition: background 0.2s;
+    }
+    .btn-secondary:hover:not(:disabled) { background: rgba(212,175,55,0.2); }
+    .btn-secondary:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #7f1d1d, #991b1b, #7f1d1d);
+      color: #fca5a5;
+      font-weight: 700;
+      border: 1px solid rgba(239,68,68,0.45);
+    }
+
+    .stepper-btn {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; font-weight: 800;
+      cursor: pointer; user-select: none; flex-shrink: 0;
+    }
+    .stepper-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .stepper-minus { background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.45); color: #f87171; }
+    .stepper-plus { background: rgba(74,222,128,0.16); border: 1px solid rgba(74,222,128,0.45); color: #4ade80; }
+    .stepper-val { min-width: 1.6rem; text-align: center; font-weight: 800; color: #e2d8c0; }
+
+    .toggle-wrap { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .toggle-track {
+      width: 42px; height: 24px; border-radius: 12px;
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
+      position: relative; transition: background 0.2s; flex-shrink: 0;
+    }
+    .toggle-track.on { background: rgba(212,175,55,0.38); border-color: #d4af37; }
+    .toggle-thumb {
+      width: 18px; height: 18px; border-radius: 50%; background: #94a3b8;
+      position: absolute; top: 2px; left: 2px; transition: left 0.2s, background 0.2s;
+    }
+    .toggle-track.on .toggle-thumb { left: 20px; background: #d4af37; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.25s ease both; }
+
+    .score-pos { color: #4ade80; }
+    .score-neg { color: #f87171; }
+    .score-zero { color: #94a3b8; }
+    .gold-text { color: #d4af37; }
+    .muted { color: #8c9bb8; }
+
+    .bonus-arrow { transition: transform 0.2s; display: inline-block; }
+    .bonus-arrow.open { transform: rotate(180deg); }
+
+    .avatar-0 { background: #6366f1; } .avatar-1 { background: #ec4899; }
+    .avatar-2 { background: #f59e0b; } .avatar-3 { background: #10b981; }
+    .avatar-4 { background: #3b82f6; } .avatar-5 { background: #ef4444; }
+    .avatar-6 { background: #8b5cf6; } .avatar-7 { background: #14b8a6; }
+
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.95rem; color: #fff; flex-shrink: 0;
+      border: 2px solid rgba(255,255,255,0.25);
+    }
+
+    .player-card {
+      background: linear-gradient(145deg, #0f1a2e, #162035);
+      border: 1px solid rgba(212,175,55,0.24);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .starter-card { border-color: rgba(246,201,14,0.55); }
+
+    table { border-collapse: collapse; width: 100%; }
+    th { background: rgba(212,175,55,0.12); color: #d4af37; font-size: 0.8rem; padding: 6px 8px; white-space: nowrap; }
+    td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.88rem; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    input.player-input {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(212,175,55,0.32);
+      border-radius: 8px; color: #e2d8c0;
+      padding: 10px 14px; font-size: 1rem; outline: none; min-width: 0;
+    }
+    input.player-input:focus { border-color: #d4af37; }
+
+    .scores-panel {
+      background: rgba(7,13,26,0.9);
+      border: 1px solid rgba(212,175,55,0.24);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .gold-divider { border: none; border-top: 1px solid rgba(212,175,55,0.2); margin: 8px 0; }
+
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(4, 8, 18, 0.84); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-box {
+      background: linear-gradient(160deg, #10213a, #0d1a30);
+      border: 1px solid rgba(212,175,55,0.45);
+      border-radius: 16px; padding: 24px; max-width: 380px; width: 100%;
+    }
+    .rules-box { max-width: 640px; max-height: 85dvh; display: flex; flex-direction: column; }
+    .rules-box ul { list-style: disc; padding-left: 20px; margin-bottom: 12px; }
+
+    .modal-fade-enter-active, .modal-fade-leave-active { transition: opacity 0.2s ease; }
+    .modal-fade-enter-from, .modal-fade-leave-to { opacity: 0; }
+
+    #confetti-canvas { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+
+    .rascal-btn {
+      padding: 4px 9px; border-radius: 6px; font-size: 0.78rem; font-weight: 800;
+      border: 1px solid rgba(212,175,55,0.3); color: #b0a060;
+      background: rgba(212,175,55,0.05); cursor: pointer;
+    }
+    .rascal-btn.active { background: rgba(212,175,55,0.24); border-color: #d4af37; color: #d4af37; }
+
+    .lang-bar {
+      position: fixed; z-index: 50; display: flex; gap: 4px;
+      top: calc(10px + env(safe-area-inset-top));
+      right: calc(10px + env(safe-area-inset-right));
+    }
+    .lang-bar.in-game { position: static; }
+    .lang-btn {
+      padding: 4px 8px; border: 1px solid rgba(212,175,55,0.3); border-radius: 6px;
+      color: #d4af37; font-size: 0.72rem; font-weight: 800; cursor: pointer;
+      background: rgba(7,13,26,0.75);
+    }
+    .lang-btn.active { background: rgba(212,175,55,0.25); border-color: #d4af37; }
+    .lang-btn:not(.active) { opacity: 0.55; }
+
+    button, label, .toggle-wrap { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+    .app-shell {
+      max-width: 540px; margin: 0 auto;
+      padding: calc(48px + env(safe-area-inset-top))
+               calc(14px + env(safe-area-inset-right))
+               calc(84px + env(safe-area-inset-bottom))
+               calc(14px + env(safe-area-inset-left));
+    }
+    .app-shell.wide { max-width: 1400px; }
+
+    .chip {
+      min-height: 44px; padding: 8px 14px; border-radius: 22px;
+      border: 1px solid rgba(212,175,55,0.35); background: rgba(212,175,55,0.06);
+      color: #e2d8c0; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+    }
+    .chip.on { background: rgba(212,175,55,0.3); border-color: #d4af37; color: #fff; }
+    .chip.delete { border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+    .order-btn {
+      width: 42px; height: 42px; border-radius: 8px; flex-shrink: 0;
+      border: 1px solid rgba(212,175,55,0.35); background: rgba(212,175,55,0.08); color: #d4af37;
+    }
+    .order-btn:disabled { opacity: 0.25; }
+
+    /* Layout selector pills */
+    .layout-bar {
+      display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px;
+      background: rgba(7,13,26,0.8); border: 1px solid rgba(212,175,55,0.3);
+    }
+    .layout-pill {
+      padding: 5px 9px; border-radius: 6px; font-size: 0.76rem; font-weight: 700;
+      color: #b8c2d8; background: transparent; border: none; cursor: pointer; white-space: nowrap;
+    }
+    .layout-pill.active { background: rgba(212,175,55,0.25); color: #f6d56b; }
+
+    /* Quick trick buttons */
+    .quick-row { display: grid; gap: 5px; }
+    .quick-row.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .quick-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .quick-row.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .quick-row.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .quick-row.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+    .quick-btn {
+      min-height: 44px; border-radius: 8px; cursor: pointer;
+      border: 1px solid rgba(212,175,55,0.3); background: rgba(212,175,55,0.06);
+      color: #e2d8c0; font-size: 1rem; font-weight: 800;
+    }
+    .quick-btn.active { background: #d4af37; border-color: #d4af37; color: #070d1a; }
+
+    /* Bonus button + badge */
+    .bonus-trigger {
+      display: flex; align-items: center; gap: 6px; width: 100%;
+      color: #d4af37; background: rgba(212,175,55,0.08);
+      border: 1px solid rgba(212,175,55,0.24); border-radius: 8px;
+      padding: 6px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .bonus-badge {
+      padding: 1px 6px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;
+      background: rgba(74,222,128,0.18); color: #4ade80; border: 1px solid rgba(74,222,128,0.4);
+    }
+    .bonus-badge.neg { background: rgba(248,113,113,0.18); color: #f87171; border-color: rgba(248,113,113,0.4); }
+
+    /* Side panel */
+    .side-panel { display: none; margin-bottom: 12px; }
+    .side-panel.open { display: block; }
+    .history-scroll { overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    .history-table th, .history-table td { padding: 4px 6px; text-align: center; line-height: 1.15; }
+    .history-table th { position: sticky; top: 0; background: #101a2c; }
+    .history-table .name { display: block; max-width: 78px; overflow: hidden; text-overflow: ellipsis; font-size: 0.78rem; }
+
+    /* Grid layouts */
+    .player-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 14px; }
+
+    /* Matrix / Table layout */
+    .matrix-wrap { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .matrix-row {
+      background: linear-gradient(145deg, #0f1a2e, #162035);
+      border: 1px solid rgba(212,175,55,0.24);
+      border-radius: 10px; padding: 8px 10px;
+    }
+    .matrix-main { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: center; }
+    .matrix-controls { display: flex; flex-direction: column; gap: 4px; }
+    .matrix-label { font-size: 0.74rem; font-weight: 800; color: #c4b8a0; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    /* Focus / Columns layout */
+    .focus-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .focus-tab {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 40px;
+      padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+      border: 1px solid rgba(212,175,55,0.3); background: rgba(212,175,55,0.06);
+      color: #e2d8c0; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    }
+    .focus-tab.active { background: rgba(212,175,55,0.25); border-color: #d4af37; color: #fff; }
+    .columns-track {
+      display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+      padding-bottom: 8px; margin-bottom: 12px;
+    }
+    .columns-track > .player-card { flex: 0 0 min(330px, 84vw); scroll-snap-align: center; }
+
+    /* Floating rules button */
+    .rules-fab {
+      position: fixed; z-index: 60; min-height: 46px; padding: 8px 14px; border-radius: 24px;
+      right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+      background: #162035; border: 1px solid #d4af37; color: #d4af37;
+      font-size: 0.9rem; font-weight: 700; box-shadow: 0 4px 16px rgba(0,0,0,0.6); cursor: pointer;
+    }
+    .rules-header-btn { display: none; }
+
+    /* iPad rules (excludes iPhone landscape via min-height) */
+    @media (min-width: 740px) and (min-height: 560px) {
+      .lang-bar:not(.in-game) { display: none; }
+      .rules-fab.in-game { display: none; }
+      .rules-header-btn { display: inline-flex; align-items: center; gap: 4px; }
+
+      .app-shell.wide {
+        padding-top: calc(12px + env(safe-area-inset-top));
+        padding-bottom: calc(14px + env(safe-area-inset-bottom));
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      .playing-root { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+      .play-layout { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+
+      /* Compact portrait standings panel */
+      .side-panel, .side-panel.open {
+        display: block;
+        margin-bottom: 0;
+        padding: 6px 12px;
+        flex-shrink: 0;
+      }
+      .side-panel .history-box { display: none; }
+      .side-panel.open .history-box { display: block; max-height: 132px; }
+      .side-panel.open .history-scroll { max-height: 104px; }
+      .scores-toggle-portrait { display: inline-flex; }
+
+      /* Compact controls on iPad */
+      .quick-btn { min-height: 36px; font-size: 0.92rem; border-radius: 7px; }
+      .stepper-btn { width: 30px; height: 30px; font-size: 1rem; }
+      .bonus-trigger { padding: 5px 8px; font-size: 0.78rem; }
+
+      .player-grid.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .player-grid.grid-3-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .player-grid.grid-5-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .player-grid.grid-7-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .player-grid { margin-bottom: 10px; gap: 10px; }
+
+      .bid-won-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+      .matrix-main { grid-template-columns: 155px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; }
+
+      .play-main-col.no-scroll-fit {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 0;
+      }
+      .play-main-col.no-scroll-fit .player-grid {
+        flex: 1;
+        align-content: stretch;
+        grid-auto-rows: 1fr;
+      }
+      .play-main-col.no-scroll-fit .player-card { justify-content: space-between; }
+    }
+
+    /* iPad landscape: slim right sidebar */
+    @media (min-width: 1024px) and (min-height: 560px) {
+      .play-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 12px;
+        align-items: start;
+      }
+      .side-panel, .side-panel.open {
+        order: 2;
+        position: sticky;
+        top: 10px;
+        max-height: calc(100dvh - 24px);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .side-panel .history-box { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+      .side-panel .history-scroll { max-height: calc(100dvh - 170px); }
+      .scores-toggle-portrait { display: none; }
+
+      .player-grid.grid-3-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .player-grid.grid-5-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .player-grid.grid-7-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 460px) {
+      .hide-xs { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div id="app" class="min-h-screen ui-font">
+
+  <!-- Language switcher (setup & recap) -->
+  <div class="lang-bar" v-if="phase !== 'playing'">
+    <button
+      v-for="l in ['fr','en','es','it']"
+      :key="l"
+      class="lang-btn"
+      :class="{ active: lang === l }"
+      @click="setLang(l)"
+    >{{ l.toUpperCase() }}</button>
+  </div>
+
+  <div class="app-shell" :class="{ wide: phase === 'playing' }">
+
+    <!-- ==================== PHASE 1: SETUP ==================== -->
+    <div v-if="phase === 'setup'" class="fade-in">
+      <div class="text-center mb-6">
+        <div class="text-5xl mb-2">☠️</div>
+        <h1 class="pirate-font text-5xl gold-text" style="text-shadow: 0 0 30px rgba(212,175,55,0.4)">Skull King</h1>
+        <p class="text-base muted mt-1">{{ t('subtitle') }}</p>
+      </div>
+
+      <div class="card card-gold p-4 mb-4">
+        <label class="toggle-wrap" @click="extensionEnabled = !extensionEnabled">
+          <div class="toggle-track" :class="{ on: extensionEnabled }"><div class="toggle-thumb"></div></div>
+          <span class="text-base font-bold" style="color:#e2d8c0">{{ t('extensionLabel') }}</span>
+        </label>
+        <p class="text-xs muted mt-2" style="margin-left:52px" v-if="extensionEnabled">{{ t('extensionDesc') }}</p>
+      </div>
+
+      <div class="card card-gold p-4 mb-4">
+        <label class="toggle-wrap" @click="bonusAlwaysEnabled = !bonusAlwaysEnabled">
+          <div class="toggle-track" :class="{ on: bonusAlwaysEnabled }"><div class="toggle-thumb"></div></div>
+          <span class="text-base font-bold" style="color:#e2d8c0">{{ t('bonusAlwaysLabel') }}</span>
+        </label>
+        <p class="text-xs muted mt-2" style="margin-left:52px">{{ t('bonusAlwaysDesc') }}</p>
+      </div>
+
+      <div class="card card-gold p-4 mb-4">
+        <h2 class="pirate-font text-2xl gold-text mb-3">{{ tpl('playersHeader', {count: players.length}) }}</h2>
+
+        <div v-if="regulars.length" class="mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs muted">{{ editRegulars ? t('deleteHint') : t('regulars') }}</span>
+            <button class="btn-secondary px-3 py-1.5 rounded-lg text-xs" @click="editRegulars = !editRegulars">
+              {{ editRegulars ? t('done') : t('manage') }}
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="name in regulars" :key="name"
+              class="chip"
+              :class="{ on: !editRegulars && isSeated(name), delete: editRegulars }"
+              :disabled="!editRegulars && !isSeated(name) && players.length >= 8"
+              @click="tapRegular(name)"
+            >{{ editRegulars ? '✕ ' : (isSeated(name) ? '✓ ' : '+ ') }}{{ name }}</button>
+          </div>
+        </div>
+
+        <div class="flex gap-2 mb-3">
+          <input
+            class="player-input flex-1"
+            v-model="newPlayerName"
+            :placeholder="t('playerPlaceholder')"
+            @keyup.enter="addPlayer"
+            maxlength="16"
+          />
+          <button class="btn-primary px-4 py-2 rounded-lg text-sm" @click="addPlayer" :disabled="players.length >= 8">
+            {{ t('addPlayer') }}
+          </button>
+        </div>
+
+        <div v-if="players.length === 0" class="text-center muted py-3 text-sm">{{ t('noPlayers') }}</div>
+        <p v-if="players.length > 1" class="text-xs muted mb-2">{{ t('orderHint') }}</p>
+
+        <ul class="space-y-2" style="list-style:none;padding:0;margin:0">
+          <li
+            v-for="(p, i) in players" :key="p.id"
+            class="flex items-center gap-2 py-2 px-2.5 rounded-lg"
+            style="background:rgba(255,255,255,0.04)"
+          >
+            <div class="avatar" :class="'avatar-' + p.colorIdx">{{ p.name[0].toUpperCase() }}</div>
+            <span class="flex-1 font-bold text-base truncate">{{ p.name }}</span>
+            <button class="order-btn" @click="movePlayer(i, -1)" :disabled="i === 0" :aria-label="t('moveUp')">▲</button>
+            <button class="order-btn" @click="movePlayer(i, 1)" :disabled="i === players.length - 1" :aria-label="t('moveDown')">▼</button>
+            <button @click="removePlayer(p.id)" class="text-red-400 font-bold" style="width:38px;height:42px;color:#f87171">✕</button>
+          </li>
+        </ul>
+      </div>
+
+      <button class="btn-primary w-full py-4 rounded-xl text-xl" @click="startGame" :disabled="players.length < 2">
+        {{ t('startGame') }}
+      </button>
+      <p class="text-center muted text-xs mt-2" v-if="players.length < 2">{{ t('needTwoPlayers') }}</p>
+
+      <div v-if="pastGames.length" class="card card-gold p-4 mt-5">
+        <h2 class="pirate-font text-2xl gold-text mb-3">{{ t('pastGames') }}</h2>
+        <div style="overflow-x:auto" class="mb-3">
+          <table class="num-font">
+            <thead>
+              <tr>
+                <th style="text-align:left">{{ t('playerCol') }}</th>
+                <th>{{ t('gamesPlayed') }}</th>
+                <th>{{ t('wins') }}</th>
+                <th>{{ t('total') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in palmares" :key="p.name">
+                <td class="font-semibold">{{ p.name }}</td>
+                <td style="text-align:center">{{ p.games }}</td>
+                <td style="text-align:center" class="gold-text font-bold">{{ p.wins }}</td>
+                <td style="text-align:center" :class="scoreClass(p.total)">{{ p.total }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="history-scroll mb-3" style="max-height:240px">
+          <div v-for="g in pastGamesRecent" :key="g.date" class="py-2 px-2.5 mb-2 rounded-lg" style="background:rgba(255,255,255,0.04)">
+            <div class="text-xs muted mb-1">{{ formatDate(g.date) }}</div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm num-font">
+              <span v-for="(r, i) in g.ranking" :key="r.name">
+                {{ i + 1 }}. {{ r.name }} <strong :class="scoreClass(r.score)">{{ r.score }}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+        <button class="btn-danger w-full py-3 rounded-lg text-sm" @click="showResetModal = true">{{ t('resetScores') }}</button>
+      </div>
+    </div>
+
+    <!-- ==================== PHASE 2: PLAYING ==================== -->
+    <div v-if="phase === 'playing'" class="playing-root fade-in">
+
+      <!-- Top Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2" style="flex-shrink:0">
+        <div class="flex items-center gap-2">
+          <button class="btn-secondary px-3 py-1.5 rounded-lg text-sm" @click="goToPreviousRound" :disabled="currentRound <= 1 && history.length === 0">
+            {{ t('back') }}
+          </button>
+          <button class="btn-danger px-2.5 py-1.5 rounded-lg text-xs" @click="confirmLeave(newGame)" :title="t('abandonBtn')">
+            ⛵ <span class="hide-xs">{{ t('abandonShort') }}</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <h2 class="pirate-font text-2xl gold-text" style="text-shadow:0 0 15px rgba(212,175,55,0.35);margin:0">
+            {{ tpl('roundLabel', {n: currentRound}) }}
+          </h2>
+          <span class="text-xs px-2 py-0.5 rounded num-font font-bold"
+                :style="totalWonThisRound === currentRound ? 'background:rgba(74,222,128,0.16);color:#4ade80;border:1px solid rgba(74,222,128,0.4)' : 'background:rgba(212,175,55,0.14);color:#d4af37;border:1px solid rgba(212,175,55,0.35)'">
+            {{ tpl('tricksCounter', {won: totalWonThisRound, total: currentRound}) }}
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="layout-bar" role="group" :aria-label="t('layoutLabel')">
+            <button
+              v-for="mode in ['auto', 'grid', 'matrix', 'focus']"
+              :key="mode"
+              class="layout-pill"
+              :class="{ active: layoutPref === mode }"
+              @click="setLayout(mode)"
+            >{{ t('layout_' + mode) }}</button>
+          </div>
+
+          <button class="btn-secondary rules-header-btn px-2.5 py-1.5 rounded-lg text-xs" @click="showRules = true">
+            📜 {{ t('rulesBtn') }}
+          </button>
+
+          <button class="btn-secondary px-2.5 py-1.5 rounded-lg text-xs" @click="showScores = !showScores">
+            {{ showScores ? t('hideScores') : t('showScores') }}
+          </button>
+
+          <div class="lang-bar in-game">
+            <button
+              v-for="l in ['fr','en','es','it']"
+              :key="l"
+              class="lang-btn"
+              :class="{ active: lang === l }"
+              @click="setLang(l)"
+            >{{ l.toUpperCase() }}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="play-layout">
+
+        <!-- Standings & Recent Rounds Panel -->
+        <aside class="side-panel scores-panel" :class="{ open: showScores }">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center flex-wrap gap-x-3 gap-y-1">
+              <span class="pirate-font text-base gold-text">{{ t('currentRanking') }} :</span>
+              <div v-for="(p, i) in sortedPlayers" :key="p.id" class="flex items-center gap-1 text-xs num-font">
+                <span class="muted">{{ i + 1 }}.</span>
+                <span class="font-semibold">{{ p.name }}</span>
+                <span v-if="p.id === starterPlayerId" :title="t('starterTitle')" style="color:#f6c90e">⚓</span>
+                <span class="font-bold" :class="scoreClass(playerScores[p.id])">{{ playerScores[p.id] }}</span>
+              </div>
+            </div>
+            <button class="btn-secondary scores-toggle-portrait px-2 py-0.5 rounded text-xs" @click="showScores = !showScores">
+              {{ showScores ? '▲' : '▼ ' + t('historyShort') }}
+            </button>
+          </div>
+
+          <div class="history-box mt-2">
+            <div class="text-xs font-bold gold-text mb-1">{{ t('lastRounds') }}</div>
+            <p v-if="history.length === 0" class="text-xs muted">{{ t('noHistory') }}</p>
+            <div v-else class="history-scroll">
+              <table class="history-table num-font">
+                <thead>
+                  <tr>
+                    <th>{{ t('roundAbbr') }}</th>
+                    <th v-for="p in players" :key="p.id"><span class="name">{{ p.name }}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="r in recentRounds" :key="r.n">
+                    <td class="gold-text font-bold">{{ r.n }}</td>
+                    <td v-for="p in players" :key="p.id">
+                      <div>{{ r.round.inputs[p.id]?.bid }}/{{ r.round.inputs[p.id]?.won }}</div>
+                      <div class="font-bold" :class="scoreClass(r.round.scores[p.id])">{{ r.round.scores[p.id] > 0 ? '+' : '' }}{{ r.round.scores[p.id] }}</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Main Playing Area -->
+        <div class="play-main-col" :class="{ 'no-scroll-fit': isZeroScrollCandidate }">
+
+          <!-- MATRIX / TABLE MODE -->
+          <div v-if="effectiveLayout === 'matrix'" class="matrix-wrap">
+            <div v-for="p in players" :key="p.id" class="matrix-row" :class="{ 'starter-card': p.id === starterPlayerId }">
+              <div class="matrix-main">
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="avatar" :class="'avatar-' + p.colorIdx" style="width:28px;height:28px;font-size:0.85rem">{{ p.name[0].toUpperCase() }}</div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm truncate flex items-center gap-1">
+                      <span>{{ p.name }}</span>
+                      <span v-if="p.id === starterPlayerId" style="color:#f6c90e">⚓</span>
+                    </div>
+                    <div class="text-xs num-font" :class="scoreClass(playerScores[p.id])">{{ playerScores[p.id] }} pts</div>
+                  </div>
+                </div>
+
+                <div class="matrix-controls" v-for="f in ['bid', 'won']" :key="f">
+                  <div class="flex items-center justify-between">
+                    <span class="matrix-label">{{ t(f + 'Short') }}</span>
+                    <span class="text-xs font-bold gold-text num-font">{{ roundInputs[p.id][f] }}</span>
+                  </div>
+                  <div class="quick-row" :class="'cols-' + (quickNumbers.length + (hasMoreTricks ? 1 : 0))">
+                    <button
+                      v-for="n in quickNumbers" :key="n"
+                      class="quick-btn" :class="{ active: roundInputs[p.id][f] === n }"
+                      @click="setTricks(p.id, f, n)"
+                    >{{ n }}</button>
+                    <button
+                      v-if="hasMoreTricks"
+                      class="quick-btn" :class="{ active: roundInputs[p.id][f] >= 5 }"
+                      @click="openMore = openMore === p.id + f ? null : p.id + f"
+                    >{{ roundInputs[p.id][f] >= 5 ? roundInputs[p.id][f] + '▾' : '5+' }}</button>
+                  </div>
+                  <div v-if="openMore === p.id + f" class="quick-row cols-6 mt-1">
+                    <button
+                      v-for="n in currentRound - 4" :key="n"
+                      class="quick-btn" :class="{ active: roundInputs[p.id][f] === n + 4 }"
+                      @click="setTricks(p.id, f, n + 4)"
+                    >{{ n + 4 }}</button>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                  <button class="bonus-trigger" style="width:auto;padding:6px 9px" @click="toggleBonusPanel(p.id)">
+                    <span>★</span>
+                    <span v-if="getBonusPoints(p.id) !== 0" class="bonus-badge num-font" :class="{ neg: getBonusPoints(p.id) < 0 }">
+                      {{ getBonusPoints(p.id) > 0 ? '+' : '' }}{{ getBonusPoints(p.id) }}
+                    </span>
+                    <span class="bonus-arrow" :class="{ open: openBonus[p.id] }">▾</span>
+                  </button>
+                  <div class="text-right num-font font-bold text-base" style="min-width:52px" :class="scoreClass(calculateRoundScore(p.id))">
+                    {{ calculateRoundScore(p.id) > 0 ? '+' : '' }}{{ calculateRoundScore(p.id) }}
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="openBonus[p.id]" class="mt-2 pt-2 fade-in" style="border-top:1px solid rgba(212,175,55,0.18)">
+                <div class="flex flex-wrap gap-3 items-center text-xs">
+                  <div class="flex items-center gap-1.5">
+                    <span>🃏 ×14 (+10)</span>
+                    <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'cards14', -1, 99)" :disabled="roundInputs[p.id].cards14 <= 0">−</button>
+                    <span class="stepper-val">{{ roundInputs[p.id].cards14 }}</span>
+                    <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'cards14', 1, 99)">+</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span>🧜‍♀️☠️ (+40)</span>
+                    <div class="toggle-track" :class="{ on: roundInputs[p.id].mermaidCapSK }" @click="roundInputs[p.id].mermaidCapSK = !roundInputs[p.id].mermaidCapSK">
+                      <div class="toggle-thumb"></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span>☠️🏴‍☠️ (+30)</span>
+                    <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'skCapPirates', -1, 99)" :disabled="roundInputs[p.id].skCapPirates <= 0">−</button>
+                    <span class="stepper-val">{{ roundInputs[p.id].skCapPirates }}</span>
+                    <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'skCapPirates', 1, 99)">+</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span>🏴‍☠️🧜‍♀️ (+20)</span>
+                    <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'pirateCapMermaids', -1, 99)" :disabled="roundInputs[p.id].pirateCapMermaids <= 0">−</button>
+                    <span class="stepper-val">{{ roundInputs[p.id].pirateCapMermaids }}</span>
+                    <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'pirateCapMermaids', 1, 99)">+</button>
+                  </div>
+                  <template v-if="extensionEnabled">
+                    <div class="flex items-center gap-1.5">
+                      <span>8️⃣ (+5)</span>
+                      <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'card8', -1, 99)" :disabled="roundInputs[p.id].card8 <= 0">−</button>
+                      <span class="stepper-val">{{ roundInputs[p.id].card8 }}</span>
+                      <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'card8', 1, 99)">+</button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span>7️⃣ (-5)</span>
+                      <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'card7', -1, 99)" :disabled="roundInputs[p.id].card7 <= 0">−</button>
+                      <span class="stepper-val">{{ roundInputs[p.id].card7 }}</span>
+                      <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'card7', 1, 99)">+</button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span>⚔️ (+30)</span>
+                      <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'secondCaptured', -1, 99)" :disabled="roundInputs[p.id].secondCaptured <= 0">−</button>
+                      <span class="stepper-val">{{ roundInputs[p.id].secondCaptured }}</span>
+                      <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'secondCaptured', 1, 99)">+</button>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <span>🎲</span>
+                      <button v-for="rb in [0,10,20]" :key="rb" class="rascal-btn" :class="{ active: roundInputs[p.id].rascalBet === rb }" @click="roundInputs[p.id].rascalBet = rb">{{ rb }}</button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span>💰 (+20)</span>
+                      <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'loot', -1, 99)" :disabled="roundInputs[p.id].loot <= 0">−</button>
+                      <span class="stepper-val">{{ roundInputs[p.id].loot }}</span>
+                      <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'loot', 1, 99)">+</button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span>🦑 (+20)</span>
+                      <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'davyJones', -1, 99)" :disabled="roundInputs[p.id].davyJones <= 0">−</button>
+                      <span class="stepper-val">{{ roundInputs[p.id].davyJones }}</span>
+                      <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'davyJones', 1, 99)">+</button>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FOCUS / COLUMNS MODE -->
+          <template v-else-if="effectiveLayout === 'focus'">
+            <div class="focus-bar">
+              <button
+                v-for="(p, idx) in players" :key="p.id"
+                class="focus-tab" :class="{ active: focusedPlayerIdx === idx }"
+                @click="focusOnPlayer(idx)"
+              >
+                <span class="avatar" :class="'avatar-' + p.colorIdx" style="width:22px;height:22px;font-size:0.75rem">{{ p.name[0].toUpperCase() }}</span>
+                <span>{{ p.name }}</span>
+                <span v-if="p.id === starterPlayerId" style="color:#f6c90e">⚓</span>
+                <span class="text-xs font-bold num-font" :class="scoreClass(calculateRoundScore(p.id))">
+                  ({{ calculateRoundScore(p.id) > 0 ? '+' : '' }}{{ calculateRoundScore(p.id) }})
+                </span>
+              </button>
+            </div>
+            <div class="columns-track" ref="columnsTrackRef">
+              <div v-for="(p, idx) in players" :key="p.id" class="player-card" :class="{ 'starter-card': p.id === starterPlayerId }">
+                <div class="flex items-center gap-2 p-3 pb-2">
+                  <div class="avatar" :class="'avatar-' + p.colorIdx">{{ p.name[0].toUpperCase() }}</div>
+                  <div class="flex-1 min-w-0">
+                    <div class="font-bold text-base truncate">{{ p.name }} <span v-if="p.id === starterPlayerId" style="color:#f6c90e">⚓</span></div>
+                    <div class="text-xs num-font" :class="scoreClass(playerScores[p.id])">{{ t('totalColon') }} <strong>{{ playerScores[p.id] }}</strong></div>
+                  </div>
+                  <div class="font-bold text-lg num-font" :class="scoreClass(calculateRoundScore(p.id))">
+                    {{ calculateRoundScore(p.id) > 0 ? '+' : '' }}{{ calculateRoundScore(p.id) }}
+                  </div>
+                </div>
+                <hr class="gold-divider mx-3" />
+                <div class="px-3 pb-3 space-y-2.5">
+                  <div v-for="f in ['bid', 'won']" :key="f">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-bold" style="color:#c4b8a0">{{ t(f) }}</span>
+                      <div class="flex items-center gap-1">
+                        <button class="stepper-btn stepper-minus" style="width:26px;height:26px" @click="adjustField(p.id, f, -1, currentRound)" :disabled="roundInputs[p.id][f] <= 0">−</button>
+                        <span class="stepper-val text-sm num-font">{{ roundInputs[p.id][f] }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:26px;height:26px" @click="adjustField(p.id, f, 1, currentRound)" :disabled="roundInputs[p.id][f] >= currentRound">+</button>
+                      </div>
+                    </div>
+                    <div class="quick-row" :class="'cols-' + (quickNumbers.length + (hasMoreTricks ? 1 : 0))">
+                      <button v-for="n in quickNumbers" :key="n" class="quick-btn" :class="{ active: roundInputs[p.id][f] === n }" @click="setTricks(p.id, f, n)">{{ n }}</button>
+                      <button v-if="hasMoreTricks" class="quick-btn" :class="{ active: roundInputs[p.id][f] >= 5 }" @click="openMore = openMore === p.id + f ? null : p.id + f">
+                        {{ roundInputs[p.id][f] >= 5 ? roundInputs[p.id][f] + '▾' : '5+' }}
+                      </button>
+                    </div>
+                  </div>
+                  <button class="bonus-trigger" @click="toggleBonusPanel(p.id)">
+                    <span class="flex-1 text-left">{{ t('specialBonuses') }}</span>
+                    <span v-if="getBonusPoints(p.id) !== 0" class="bonus-badge num-font" :class="{ neg: getBonusPoints(p.id) < 0 }">
+                      {{ getBonusPoints(p.id) > 0 ? '+' : '' }}{{ getBonusPoints(p.id) }}
+                    </span>
+                    <span class="bonus-arrow" :class="{ open: openBonus[p.id] }">▾</span>
+                  </button>
+                  <div v-if="openBonus[p.id]" class="space-y-2 pt-1 text-xs fade-in">
+                    <div class="flex items-center justify-between">
+                      <span>🃏 ×14 (+10)</span>
+                      <div class="flex items-center gap-1.5">
+                        <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'cards14', -1, 99)" :disabled="roundInputs[p.id].cards14 <= 0">−</button>
+                        <span class="stepper-val">{{ roundInputs[p.id].cards14 }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'cards14', 1, 99)">+</button>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span>🧜‍♀️☠️ (+40)</span>
+                      <div class="toggle-track" :class="{ on: roundInputs[p.id].mermaidCapSK }" @click="roundInputs[p.id].mermaidCapSK = !roundInputs[p.id].mermaidCapSK"><div class="toggle-thumb"></div></div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span>☠️🏴‍☠️ (+30)</span>
+                      <div class="flex items-center gap-1.5">
+                        <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'skCapPirates', -1, 99)" :disabled="roundInputs[p.id].skCapPirates <= 0">−</button>
+                        <span class="stepper-val">{{ roundInputs[p.id].skCapPirates }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'skCapPirates', 1, 99)">+</button>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span>🏴‍☠️🧜‍♀️ (+20)</span>
+                      <div class="flex items-center gap-1.5">
+                        <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'pirateCapMermaids', -1, 99)" :disabled="roundInputs[p.id].pirateCapMermaids <= 0">−</button>
+                        <span class="stepper-val">{{ roundInputs[p.id].pirateCapMermaids }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'pirateCapMermaids', 1, 99)">+</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- COMPACT GRID MODE -->
+          <div v-else class="player-grid" :class="gridClass">
+            <div v-for="p in players" :key="p.id" class="player-card fade-in" :class="{ 'starter-card': p.id === starterPlayerId }">
+              <div class="flex items-center gap-2 p-2.5 pb-1.5">
+                <div class="avatar" :class="'avatar-' + p.colorIdx" style="width:30px;height:30px">{{ p.name[0].toUpperCase() }}</div>
+                <div class="flex-1 min-w-0">
+                  <div class="font-bold text-sm truncate flex items-center gap-1">
+                    <span>{{ p.name }}</span>
+                    <span v-if="p.id === starterPlayerId" :title="t('starterTitle')" style="color:#f6c90e">⚓</span>
+                  </div>
+                  <div class="text-xs num-font" :class="scoreClass(playerScores[p.id])">{{ t('totalColon') }} <strong>{{ playerScores[p.id] }}</strong> pts</div>
+                </div>
+                <div class="text-right num-font">
+                  <div class="text-xs muted">{{ t('thisRound') }}</div>
+                  <div class="font-bold text-base" :class="scoreClass(calculateRoundScore(p.id))">
+                    {{ calculateRoundScore(p.id) > 0 ? '+' : '' }}{{ calculateRoundScore(p.id) }}
+                  </div>
+                </div>
+              </div>
+
+              <hr class="gold-divider" style="margin:3px 10px 6px" />
+
+              <div class="px-2.5 pb-2.5 space-y-2">
+                <div class="bid-won-pair">
+                  <div v-for="f in ['bid', 'won']" :key="f">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-bold" style="color:#c4b8a0">{{ players.length >= 3 ? t(f + 'Short') : t(f) }}</span>
+                      <div class="flex items-center gap-1">
+                        <button class="stepper-btn stepper-minus" style="width:24px;height:24px;font-size:0.85rem" @click="adjustField(p.id, f, -1, currentRound)" :disabled="roundInputs[p.id][f] <= 0">−</button>
+                        <span class="text-xs font-bold gold-text num-font" style="min-width:1.1rem;text-align:center">{{ roundInputs[p.id][f] }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:24px;height:24px;font-size:0.85rem" @click="adjustField(p.id, f, 1, currentRound)" :disabled="roundInputs[p.id][f] >= currentRound">+</button>
+                      </div>
+                    </div>
+                    <div class="quick-row" :class="'cols-' + (quickNumbers.length + (hasMoreTricks ? 1 : 0))">
+                      <button
+                        v-for="n in quickNumbers" :key="n"
+                        class="quick-btn" :class="{ active: roundInputs[p.id][f] === n }"
+                        @click="setTricks(p.id, f, n)"
+                      >{{ n }}</button>
+                      <button
+                        v-if="hasMoreTricks"
+                        class="quick-btn" :class="{ active: roundInputs[p.id][f] >= 5 }"
+                        @click="openMore = openMore === p.id + f ? null : p.id + f"
+                      >{{ roundInputs[p.id][f] >= 5 ? roundInputs[p.id][f] + '▾' : '5+' }}</button>
+                    </div>
+                    <div v-if="openMore === p.id + f" class="quick-row cols-6 mt-1.5 fade-in">
+                      <button
+                        v-for="n in currentRound - 4" :key="n"
+                        class="quick-btn" :class="{ active: roundInputs[p.id][f] === n + 4 }"
+                        @click="setTricks(p.id, f, n + 4)"
+                      >{{ n + 4 }}</button>
+                    </div>
+                  </div>
+                </div>
+
+                <button class="bonus-trigger" @click="toggleBonusPanel(p.id)">
+                  <span class="flex-1 text-left">{{ t('specialBonuses') }}</span>
+                  <span v-if="getBonusPoints(p.id) !== 0" class="bonus-badge num-font" :class="{ neg: getBonusPoints(p.id) < 0 }">
+                    {{ getBonusPoints(p.id) > 0 ? '+' : '' }}{{ getBonusPoints(p.id) }}
+                  </span>
+                  <span class="bonus-arrow" :class="{ open: openBonus[p.id] }">▾</span>
+                </button>
+
+                <div v-if="openBonus[p.id]" class="space-y-1.5 pt-1 text-xs fade-in">
+                  <div class="flex items-center gap-2">
+                    <span class="flex-1" :title="t('ttCards14')">🃏 ×14 <span class="muted">(+10)</span></span>
+                    <div class="flex items-center gap-1.5">
+                      <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'cards14', -1, 99)" :disabled="roundInputs[p.id].cards14 <= 0">−</button>
+                      <span class="stepper-val">{{ roundInputs[p.id].cards14 }}</span>
+                      <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'cards14', 1, 99)">+</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="flex-1" :title="t('ttMermaidCapSK')">🧜‍♀️☠️ <span class="muted">(+40)</span></span>
+                    <label class="toggle-wrap" @click="roundInputs[p.id].mermaidCapSK = !roundInputs[p.id].mermaidCapSK">
+                      <div class="toggle-track" :class="{ on: roundInputs[p.id].mermaidCapSK }"><div class="toggle-thumb"></div></div>
+                    </label>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="flex-1" :title="t('ttSKCapPirates')">☠️🏴‍☠️ <span class="muted">(+30)</span></span>
+                    <div class="flex items-center gap-1.5">
+                      <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'skCapPirates', -1, 99)" :disabled="roundInputs[p.id].skCapPirates <= 0">−</button>
+                      <span class="stepper-val">{{ roundInputs[p.id].skCapPirates }}</span>
+                      <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'skCapPirates', 1, 99)">+</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="flex-1" :title="t('ttPirateCapMermaids')">🏴‍☠️🧜‍♀️ <span class="muted">(+20)</span></span>
+                    <div class="flex items-center gap-1.5">
+                      <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'pirateCapMermaids', -1, 99)" :disabled="roundInputs[p.id].pirateCapMermaids <= 0">−</button>
+                      <span class="stepper-val">{{ roundInputs[p.id].pirateCapMermaids }}</span>
+                      <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'pirateCapMermaids', 1, 99)">+</button>
+                    </div>
+                  </div>
+
+                  <div v-if="extensionEnabled">
+                    <hr class="gold-divider" />
+                    <div class="muted mb-1">{{ t('extensionSection') }}</div>
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="flex-1">8️⃣ <span class="score-pos font-bold">(+5)</span></span>
+                      <div class="flex items-center gap-1.5">
+                        <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'card8', -1, 99)" :disabled="roundInputs[p.id].card8 <= 0">−</button>
+                        <span class="stepper-val">{{ roundInputs[p.id].card8 }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'card8', 1, 99)">+</button>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="flex-1">7️⃣ <span class="score-neg font-bold">(-5)</span></span>
+                      <div class="flex items-center gap-1.5">
+                        <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'card7', -1, 99)" :disabled="roundInputs[p.id].card7 <= 0">−</button>
+                        <span class="stepper-val">{{ roundInputs[p.id].card7 }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'card7', 1, 99)">+</button>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="flex-1">⚔️ Second <span class="score-pos font-bold">(+30)</span></span>
+                      <div class="flex items-center gap-1.5">
+                        <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'secondCaptured', -1, 99)" :disabled="roundInputs[p.id].secondCaptured <= 0">−</button>
+                        <span class="stepper-val">{{ roundInputs[p.id].secondCaptured }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'secondCaptured', 1, 99)">+</button>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="flex-1">🎲 Rascal</span>
+                      <div class="flex items-center gap-1">
+                        <button v-for="rb in [0,10,20]" :key="rb" class="rascal-btn" :class="{ active: roundInputs[p.id].rascalBet === rb }" @click="roundInputs[p.id].rascalBet = rb">{{ rb }}</button>
+                      </div>
+                    </div>
+                    <div class="muted mt-1.5 mb-1">{{ t('alwaysSection') }}</div>
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="flex-1">💰 {{ t('loot') }} <span class="score-pos font-bold">(+20)</span></span>
+                      <div class="flex items-center gap-1.5">
+                        <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'loot', -1, 99)" :disabled="roundInputs[p.id].loot <= 0">−</button>
+                        <span class="stepper-val">{{ roundInputs[p.id].loot }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'loot', 1, 99)">+</button>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="flex-1">🦑 {{ t('leviathan') }} <span class="score-pos font-bold">(+20)</span></span>
+                      <div class="flex items-center gap-1.5">
+                        <button class="stepper-btn stepper-minus" style="width:28px;height:28px" @click="adjustField(p.id, 'davyJones', -1, 99)" :disabled="roundInputs[p.id].davyJones <= 0">−</button>
+                        <span class="stepper-val">{{ roundInputs[p.id].davyJones }}</span>
+                        <button class="stepper-btn stepper-plus" style="width:28px;height:28px" @click="adjustField(p.id, 'davyJones', 1, 99)">+</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="flex-shrink:0">
+            <button class="btn-primary w-full py-3 rounded-xl text-lg" @click="validateRound">
+              {{ currentRound < 10 ? t('nextRound') : t('endGame') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== PHASE 3: RECAP ==================== -->
+    <div v-if="phase === 'recap'" class="fade-in">
+      <canvas id="confetti-canvas"></canvas>
+      <div class="text-center mb-5">
+        <div class="text-4xl mb-1">🏴‍☠️</div>
+        <h1 class="pirate-font text-4xl gold-text">{{ t('endTitle') }}</h1>
+      </div>
+
+      <div class="card card-gold p-4 mb-4">
+        <h2 class="pirate-font text-2xl gold-text text-center mb-3">{{ t('finalRanking') }}</h2>
+        <div class="space-y-2">
+          <div
+            v-for="(p, i) in sortedPlayers" :key="p.id"
+            class="flex items-center gap-3 py-2 px-3 rounded-lg"
+            :style="i === 0 ? 'background:rgba(212,175,55,0.12);border:1px solid rgba(212,175,55,0.35)' : 'background:rgba(255,255,255,0.03)'"
+          >
+            <span class="text-xl w-8 text-center">{{ ['🥇','🥈','🥉'][i] || (i+1)+'.' }}</span>
+            <div class="avatar" :class="'avatar-' + p.colorIdx">{{ p.name[0].toUpperCase() }}</div>
+            <span class="flex-1 font-bold text-base">{{ p.name }}</span>
+            <span class="font-bold text-lg num-font" :class="scoreClass(playerScores[p.id])">{{ playerScores[p.id] }} pts</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-4 mb-4 text-center" style="border:1px solid rgba(212,175,55,0.4)">
+        <div class="text-3xl mb-1">👑</div>
+        <p class="pirate-font text-2xl gold-text">{{ sortedPlayers[0]?.name }}</p>
+        <p class="muted text-sm">{{ tpl('winsWithPts', {pts: playerScores[sortedPlayers[0]?.id]}) }}</p>
+      </div>
+
+      <div class="card card-gold mb-4">
+        <h2 class="pirate-font text-xl gold-text p-3 pb-2">{{ t('scoreTable') }}</h2>
+        <div style="overflow-x:auto">
+          <table class="num-font">
+            <thead>
+              <tr>
+                <th style="text-align:left">{{ t('playerCol') }}</th>
+                <th v-for="r in 10" :key="r">{{ t('roundAbbr') }}{{ r }}</th>
+                <th>{{ t('total') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in sortedPlayers" :key="p.id">
+                <td class="font-semibold">{{ p.name }}</td>
+                <td v-for="r in 10" :key="r" style="text-align:center">
+                  <span :class="getRoundScore(p.id, r-1) === null ? 'muted' : scoreClass(getRoundScore(p.id, r-1))">
+                    {{ getRoundScore(p.id, r-1) === null ? '—' : (getRoundScore(p.id, r-1) > 0 ? '+' : '') + getRoundScore(p.id, r-1) }}
+                  </span>
+                </td>
+                <td style="text-align:center" class="font-bold" :class="scoreClass(playerScores[p.id])">{{ playerScores[p.id] }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card card-gold mb-5 p-4">
+        <h2 class="pirate-font text-xl gold-text mb-3">{{ t('roundBreakdown') }}</h2>
+        <div v-for="(round, idx) in history" :key="idx" class="mb-3">
+          <div class="text-xs font-bold gold-text mb-1">{{ tpl('roundLabel', {n: idx + 1}) }}</div>
+          <div class="space-y-1 num-font">
+            <div v-for="p in players" :key="p.id" class="flex items-center gap-2 text-xs py-1 px-2 rounded" style="background:rgba(255,255,255,0.03)">
+              <span class="flex-1 font-semibold">{{ p.name }}</span>
+              <span class="muted">{{ tpl('bidLabel', {bid: round.inputs[p.id]?.bid ?? '—', won: round.inputs[p.id]?.won ?? '—'}) }}</span>
+              <span class="font-bold" :class="scoreClass(round.scores[p.id])">{{ round.scores[p.id] > 0 ? '+' : '' }}{{ round.scores[p.id] }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary w-full py-4 rounded-xl text-xl" @click="confirmLeave(newGame)">{{ t('newGame') }}</button>
+    </div>
+  </div>
+
+  <!-- Floating Rules Button -->
+  <button class="rules-fab" :class="{ 'in-game': phase === 'playing' }" @click="showRules = true">📜 {{ t('rulesBtn') }}</button>
+
+  <!-- Modals -->
+  <transition name="modal-fade">
+    <div v-if="showRules" class="modal-overlay" @click.self="showRules = false">
+      <div class="modal-box rules-box" role="dialog" aria-modal="true">
+        <h2 class="pirate-font text-2xl gold-text text-center mb-3">{{ t('rulesTitle') }}</h2>
+        <div class="history-scroll">
+          <section v-for="sec in rulesSections" :key="sec[0]">
+            <h3 class="pirate-font gold-text text-xl mb-1">{{ sec[0] }}</h3>
+            <ul><li v-for="line in sec.slice(1)" :key="line">{{ line }}</li></ul>
+          </section>
+          <a class="gold-text underline text-sm" href="https://nfc.accessijeux.com/regles-du-jeu-skull-king/" target="_blank" rel="noopener">{{ t('rulesSource') }}</a>
+        </div>
+        <button class="btn-primary w-full py-3 rounded-xl text-base mt-3" @click="showRules = false">{{ t('rulesClose') }}</button>
+      </div>
+    </div>
+  </transition>
+
+  <transition name="modal-fade">
+    <div v-if="showResetModal" class="modal-overlay" @click.self="showResetModal = false">
+      <div class="modal-box">
+        <h2 class="pirate-font text-2xl gold-text text-center mb-2">{{ t('resetTitle') }}</h2>
+        <p class="text-center mb-5 text-sm" style="color:#b0a890">{{ t('resetText') }}</p>
+        <div class="flex gap-3">
+          <button class="btn-secondary flex-1 py-2.5 rounded-xl text-sm" @click="showResetModal = false">{{ t('cancel') }}</button>
+          <button class="btn-danger flex-1 py-2.5 rounded-xl text-sm" @click="resetPastGames">{{ t('resetConfirm') }}</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <transition name="modal-fade">
+    <div v-if="showRoundWarning" class="modal-overlay" @click.self="showRoundWarning = false">
+      <div class="modal-box">
+        <div class="text-center mb-2" style="font-size:2.5rem">🦑</div>
+        <h2 class="pirate-font text-2xl gold-text text-center mb-2">{{ t('roundWarningTitle') }}</h2>
+        <p class="text-center mb-5 text-sm" style="color:#b0a890">
+          {{ tpl('roundWarningBody1', {total: totalWonThisRound}) }}<br>
+          {{ tpl('roundWarningBody2', {round: currentRound}) }}<br><br>
+          {{ t('roundWarningBody3') }}
+        </p>
+        <div class="flex gap-3">
+          <button class="btn-secondary flex-1 py-2.5 rounded-xl text-sm" @click="showRoundWarning = false">{{ t('roundWarningCorrect') }}</button>
+          <button class="btn-primary flex-1 py-2.5 rounded-xl text-sm" @click="confirmValidateRound">{{ t('roundWarningConfirm') }}</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <transition name="modal-fade">
+    <div v-if="showLeaveModal" class="modal-overlay" @click.self="leaveModalCancel">
+      <div class="modal-box">
+        <div class="text-center mb-2" style="font-size:2.5rem">☠️</div>
+        <h2 class="pirate-font text-2xl gold-text text-center mb-2">{{ t('abandonTitle') }}</h2>
+        <p class="text-center mb-5 text-sm" style="color:#b0a890">{{ t('abandonText1') }}<br>{{ t('abandonText2') }}</p>
+        <div class="flex gap-3">
+          <button class="btn-secondary flex-1 py-2.5 rounded-xl text-sm" @click="leaveModalCancel">{{ t('stayBoard') }}</button>
+          <button class="btn-danger flex-1 py-2.5 rounded-xl text-sm" @click="leaveModalConfirm">{{ t('abandon') }}</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+</div>
+
+<script>
+const { createApp, reactive, ref, computed, watch, onMounted, onUnmounted } = Vue;
+
+function loadRegulars() {
+  try { const s = JSON.parse(localStorage.getItem('skRegulars')); if (Array.isArray(s)) return s; } catch (e) {}
+  return [];
+}
+function loadPastGames() {
+  try { const s = JSON.parse(localStorage.getItem('skPastGames')); if (Array.isArray(s)) return s; } catch (e) {}
+  return [];
+}
+
+const RULES = {
+  fr: [
+    ['La partie', '10 manches : 1 carte à la première, 2 à la deuxième… jusqu\'à 10.', 'Chacun annonce en même temps le nombre de plis visés.'],
+    ['Score', 'Annonce réussie (1+) : +20/pli. Ratée : −10/pli d\'écart.', 'Zéro réussi : +10 × cartes. Zéro raté : −10 × cartes.'],
+    ['Bonus', '14 couleur : +10, 14 noir : +20. Sirène/SK : +40, SK/Pirate : +30, Pirate/Sirène : +20.'],
+  ],
+  en: [
+    ['The game', '10 rounds: 1 card up to 10.', 'Everyone bids simultaneously.'],
+    ['Scoring', 'Bid made (1+): +20/trick. Missed: −10/diff.', 'Zero made: +10 × cards. Missed: −10 × cards.'],
+    ['Bonuses', 'Suit 14: +10, Black 14: +20. Mermaid/SK: +40, SK/Pirate: +30, Pirate/Mermaid: +20.'],
+  ],
+  es: [
+    ['La partida', '10 rondas: 1 carta hasta 10.', 'Todos apuestan a la vez.'],
+    ['Puntuación', 'Acierto (1+): +20/baza. Fallo: −10/diferencia.', 'Cero acertado: +10 × cartas. Fallado: −10 × cartas.'],
+    ['Bonos', '14 palo: +10, 14 negro: +20. Sirena/SK: +40, SK/Pirata: +30, Pirata/Sirena: +20.'],
+  ],
+  it: [
+    ['La partita', '10 round: da 1 a 10 carte.', 'Tutti dichiarano insieme.'],
+    ['Punteggio', 'Presa esatta (1+): +20. Errata: −10/differenza.', 'Zero esatto: +10 × carte. Errato: −10 × carte.'],
+    ['Bonus', '14 seme: +10, 14 nero: +20. Sirena/SK: +40, SK/Pirata: +30, Pirata/Sirena: +20.'],
+  ],
+};
+
+const translations = {
+  fr: {
+    subtitle: 'Calculateur de Scores', extensionLabel: 'Extension Skull King',
+    extensionDesc: 'Cartes 7/8, Second, Rascal, Butin, Casier de Davy Jones activés.',
+    bonusAlwaysLabel: 'Bonus si pari raté', bonusAlwaysDesc: 'Les bonus spéciaux s\'appliquent même si le pari est échoué.',
+    playersHeader: '⚓ Joueurs ({count}/8)', playerPlaceholder: 'Nom du joueur...', addPlayer: 'Ajouter',
+    noPlayers: 'Ajoutez au moins 2 joueurs pour commencer.', startGame: '⚔️ Commencer la Partie ⚔️',
+    needTwoPlayers: 'Il faut au moins 2 joueurs.', back: '← Retour', roundLabel: 'Manche {n}/10',
+    tricksCounter: 'Plis : {won}/{total}', hideScores: 'Masquer', showScores: 'Scores', historyShort: 'Historique',
+    abandonBtn: '⛵ Abandonner la partie', abandonShort: 'Quitter', currentRanking: 'Classement',
+    starterTitle: 'Commence la manche', totalColon: 'Total :', thisRound: 'Manche',
+    bid: 'Annonce (mise)', won: 'Plis remportés', bidShort: 'Annonce', wonShort: 'Plis',
+    specialBonuses: 'Bonus spéciaux', ttCards14: 'Cartes 14 (+10)', ttMermaidCapSK: 'Sirène/SK (+40)',
+    ttSKCapPirates: 'SK/Pirates (+30)', ttPirateCapMermaids: 'Pirate/Sirènes (+20)',
+    extensionSection: 'Extension (si pari correct)', alwaysSection: 'Toujours', loot: 'Butin', leviathan: 'Léviathan',
+    nextRound: '⚓ Manche suivante ⚓', endGame: '🏴‍☠️ Terminer la partie 🏴‍☠️', endTitle: 'Fin de la Partie !',
+    finalRanking: 'Classement Final', winsWithPts: 'remporte la victoire avec {pts} points !',
+    scoreTable: 'Tableau des scores', playerCol: 'Joueur', roundAbbr: 'M', total: 'Total',
+    roundBreakdown: 'Détail par manche', bidLabel: 'Annonce : {bid} / Plis : {won}', newGame: '⚓ Nouvelle Partie ⚓',
+    roundWarningTitle: 'Plis inhabituels', roundWarningBody1: 'Total des plis remportés : {total}',
+    roundWarningBody2: 'Numéro de la manche : {round}', roundWarningBody3: 'Est-ce dû à un Kraken ou une autre carte spéciale ?',
+    roundWarningCorrect: '← Corriger', roundWarningConfirm: 'Confirmer ✓',
+    abandonTitle: 'Abandonner la partie ?', abandonText1: 'Les scores en cours seront perdus', abandonText2: 'dans les abysses…',
+    stayBoard: '↩ Rester à bord', abandon: 'Abandonner', rulesBtn: 'Règles', rulesTitle: 'Règles du Skull King',
+    rulesSource: 'Règles détaillées (en ligne)', rulesClose: 'Retour à la partie', pastGames: 'Parties précédentes',
+    gamesPlayed: 'Parties', wins: 'Victoires', resetScores: 'Remettre les scores à zéro', resetTitle: 'Tout remettre à zéro ?',
+    resetText: 'Toutes les parties enregistrées seront effacées.', cancel: 'Annuler', resetConfirm: 'Effacer',
+    regulars: 'Joueurs habituels (touchez pour ajouter)', manage: 'Gérer', done: 'Terminé',
+    deleteHint: 'Touchez un nom pour l\'oublier', orderHint: 'Ordre autour de la table : le premier commence.',
+    moveUp: 'Monter', moveDown: 'Descendre', lastRounds: 'Dernières manches (annonce / plis)',
+    noHistory: 'Aucune manche terminée.', layoutLabel: 'Disposition',
+    layout_auto: 'Auto', layout_grid: 'Grille', layout_matrix: 'Table', layout_focus: 'Focus',
+  },
+  en: {
+    subtitle: 'Score Calculator', extensionLabel: 'Skull King Extension',
+    extensionDesc: 'Cards 7/8, Second, Rascal, Loot, Davy Jones\' Locker enabled.',
+    bonusAlwaysLabel: 'Bonuses on failed bid', bonusAlwaysDesc: 'Special bonuses apply even when the bid is missed.',
+    playersHeader: '⚓ Players ({count}/8)', playerPlaceholder: 'Player name...', addPlayer: 'Add',
+    noPlayers: 'Add at least 2 players to start.', startGame: '⚔️ Start Game ⚔️',
+    needTwoPlayers: 'At least 2 players required.', back: '← Back', roundLabel: 'Round {n}/10',
+    tricksCounter: 'Tricks: {won}/{total}', hideScores: 'Hide', showScores: 'Scores', historyShort: 'History',
+    abandonBtn: '⛵ Abandon game', abandonShort: 'Quit', currentRanking: 'Standings',
+    starterTitle: 'Starts this round', totalColon: 'Total:', thisRound: 'Round',
+    bid: 'Bid', won: 'Tricks won', bidShort: 'Bid', wonShort: 'Won',
+    specialBonuses: 'Special Bonuses', ttCards14: '14 cards (+10)', ttMermaidCapSK: 'Mermaid/SK (+40)',
+    ttSKCapPirates: 'SK/Pirates (+30)', ttPirateCapMermaids: 'Pirate/Mermaids (+20)',
+    extensionSection: 'Extension (if bid correct)', alwaysSection: 'Always', loot: 'Loot', leviathan: 'Leviathan',
+    nextRound: '⚓ Next Round ⚓', endGame: '🏴‍☠️ End Game 🏴‍☠️', endTitle: 'Game Over!',
+    finalRanking: 'Final Rankings', winsWithPts: 'wins with {pts} points!',
+    scoreTable: 'Score Table', playerCol: 'Player', roundAbbr: 'R', total: 'Total',
+    roundBreakdown: 'Round Breakdown', bidLabel: 'Bid: {bid} / Won: {won}', newGame: '⚓ New Game ⚓',
+    roundWarningTitle: 'Unusual tricks total', roundWarningBody1: 'Total tricks won: {total}',
+    roundWarningBody2: 'Round number: {round}', roundWarningBody3: 'Is this due to a Kraken or other special card?',
+    roundWarningCorrect: '← Correct', roundWarningConfirm: 'Confirm ✓',
+    abandonTitle: 'Abandon game?', abandonText1: 'Current scores will be lost', abandonText2: 'in the abyss…',
+    stayBoard: '↩ Stay on board', abandon: 'Abandon', rulesBtn: 'Rules', rulesTitle: 'Skull King rules',
+    rulesSource: 'Detailed rules (online, FR)', rulesClose: 'Back to the game', pastGames: 'Previous games',
+    gamesPlayed: 'Games', wins: 'Wins', resetScores: 'Reset all scores', resetTitle: 'Reset everything?',
+    resetText: 'All saved games will be erased.', cancel: 'Cancel', resetConfirm: 'Erase',
+    regulars: 'Regular players (tap to add)', manage: 'Manage', done: 'Done',
+    deleteHint: 'Tap a name to forget it', orderHint: 'Order around the table: first one starts.',
+    moveUp: 'Move up', moveDown: 'Move down', lastRounds: 'Last rounds (bid / won)',
+    noHistory: 'No round finished yet.', layoutLabel: 'Layout',
+    layout_auto: 'Auto', layout_grid: 'Grid', layout_matrix: 'Table', layout_focus: 'Focus',
+  },
+  es: {
+    subtitle: 'Calculadora de Puntuaciones', extensionLabel: 'Extensión Skull King',
+    extensionDesc: 'Cartas 7/8, Segundo, Rascal, Botín, Davy Jones activados.',
+    bonusAlwaysLabel: 'Bonos al fallar apuesta', bonusAlwaysDesc: 'Los bonos aplican aunque falle la apuesta.',
+    playersHeader: '⚓ Jugadores ({count}/8)', playerPlaceholder: 'Nombre...', addPlayer: 'Añadir',
+    noPlayers: 'Añade al menos 2 jugadores.', startGame: '⚔️ Comenzar Partida ⚔️',
+    needTwoPlayers: 'Se necesitan al menos 2 jugadores.', back: '← Atrás', roundLabel: 'Ronda {n}/10',
+    tricksCounter: 'Bazas: {won}/{total}', hideScores: 'Ocultar', showScores: 'Puntos', historyShort: 'Historial',
+    abandonBtn: '⛵ Abandonar partida', abandonShort: 'Salir', currentRanking: 'Clasificación',
+    starterTitle: 'Empieza la ronda', totalColon: 'Total:', thisRound: 'Ronda',
+    bid: 'Apuesta', won: 'Bazas ganadas', bidShort: 'Apuesta', wonShort: 'Bazas',
+    specialBonuses: 'Bonos especiales', ttCards14: '14 (+10)', ttMermaidCapSK: 'Sirena/SK (+40)',
+    ttSKCapPirates: 'SK/Piratas (+30)', ttPirateCapMermaids: 'Pirata/Sirenas (+20)',
+    extensionSection: 'Extensión', alwaysSection: 'Siempre', loot: 'Botín', leviathan: 'Leviatán',
+    nextRound: '⚓ Siguiente Ronda ⚓', endGame: '🏴‍☠️ Terminar Partida 🏴‍☠️', endTitle: '¡Fin de la Partida!',
+    finalRanking: 'Clasificación Final', winsWithPts: '¡gana con {pts} puntos!',
+    scoreTable: 'Tabla de puntuaciones', playerCol: 'Jugador', roundAbbr: 'R', total: 'Total',
+    roundBreakdown: 'Detalle por ronda', bidLabel: 'Apuesta: {bid} / Bazas: {won}', newGame: '⚓ Nueva Partida ⚓',
+    roundWarningTitle: 'Bazas inusuales', roundWarningBody1: 'Total bazas: {total}',
+    roundWarningBody2: 'Ronda: {round}', roundWarningBody3: '¿Kraken u otra carta especial?',
+    roundWarningCorrect: '← Corregir', roundWarningConfirm: 'Confirmar ✓',
+    abandonTitle: '¿Abandonar partida?', abandonText1: 'Se perderán los puntos actuales', abandonText2: 'en el abismo…',
+    stayBoard: '↩ Quedarse', abandon: 'Abandonar', rulesBtn: 'Reglas', rulesTitle: 'Reglas Skull King',
+    rulesSource: 'Reglas detalladas (FR)', rulesClose: 'Volver', pastGames: 'Partidas anteriores',
+    gamesPlayed: 'Partidas', wins: 'Victorias', resetScores: 'Poner a cero', resetTitle: '¿Borrar todo?',
+    resetText: 'Se borrarán todas las partidas.', cancel: 'Cancelar', resetConfirm: 'Borrar',
+    regulars: 'Habituales', manage: 'Gestionar', done: 'Listo', deleteHint: 'Toca para borrar',
+    orderHint: 'Orden de mesa.', moveUp: 'Subir', moveDown: 'Bajar', lastRounds: 'Últimas rondas',
+    noHistory: 'Sin rondas.', layoutLabel: 'Diseño',
+    layout_auto: 'Auto', layout_grid: 'Cuadrícula', layout_matrix: 'Tabla', layout_focus: 'Foco',
+  },
+  it: {
+    subtitle: 'Calcolatore di punteggi', extensionLabel: 'Espansione Skull King',
+    extensionDesc: 'Carte 7/8, Secondo, Rascal, Bottino, Davy Jones attivi.',
+    bonusAlwaysLabel: 'Bonus se scommessa fallita', bonusAlwaysDesc: 'Bonus attivi anche senza presa esatta.',
+    playersHeader: '⚓ Giocatori ({count}/8)', playerPlaceholder: 'Nome...', addPlayer: 'Aggiungi',
+    noPlayers: 'Aggiungi almeno 2 giocatori.', startGame: '⚔️ Inizia Partita ⚔️',
+    needTwoPlayers: 'Servono almeno 2 giocatori.', back: '← Indietro', roundLabel: 'Round {n}/10',
+    tricksCounter: 'Prese: {won}/{total}', hideScores: 'Nascondi', showScores: 'Punti', historyShort: 'Storico',
+    abandonBtn: '⛵ Abbandona', abandonShort: 'Esci', currentRanking: 'Classifica',
+    starterTitle: 'Inizia il round', totalColon: 'Totale:', thisRound: 'Round',
+    bid: 'Scommessa', won: 'Prese vinte', bidShort: 'Scomm.', wonShort: 'Prese',
+    specialBonuses: 'Bonus speciali', ttCards14: '14 (+10)', ttMermaidCapSK: 'Sirena/SK (+40)',
+    ttSKCapPirates: 'SK/Pirati (+30)', ttPirateCapMermaids: 'Pirata/Sirene (+20)',
+    extensionSection: 'Espansione', alwaysSection: 'Sempre', loot: 'Bottino', leviathan: 'Leviatano',
+    nextRound: '⚓ Round successivo ⚓', endGame: '🏴‍☠️ Termina Partita 🏴‍☠️', endTitle: 'Fine Partita!',
+    finalRanking: 'Classifica Finale', winsWithPts: 'vince con {pts} punti!',
+    scoreTable: 'Tabella punteggi', playerCol: 'Giocatore', roundAbbr: 'R', total: 'Totale',
+    roundBreakdown: 'Dettaglio round', bidLabel: 'Scomm.: {bid} / Prese: {won}', newGame: '⚓ Nuova Partita ⚓',
+    roundWarningTitle: 'Totale prese insolito', roundWarningBody1: 'Totale prese: {total}',
+    roundWarningBody2: 'Round: {round}', roundWarningBody3: 'Kraken o carta speciale?',
+    roundWarningCorrect: '← Correggi', roundWarningConfirm: 'Conferma ✓',
+    abandonTitle: 'Abbandonare?', abandonText1: 'I punti attuali andranno persi', abandonText2: 'negli abissi…',
+    stayBoard: '↩ Resta', abandon: 'Abbandona', rulesBtn: 'Regole', rulesTitle: 'Regole Skull King',
+    rulesSource: 'Regole dettagliate (FR)', rulesClose: 'Torna', pastGames: 'Partite precedenti',
+    gamesPlayed: 'Partite', wins: 'Vittorie', resetScores: 'Azzera tutto', resetTitle: 'Azzerare?',
+    resetText: 'Tutte le partite verranno cancellate.', cancel: 'Annulla', resetConfirm: 'Cancella',
+    regulars: 'Abituali', manage: 'Gestisci', done: 'Fatto', deleteHint: 'Tocca per rimuovere',
+    orderHint: 'Ordine al tavolo.', moveUp: 'Su', moveDown: 'Giù', lastRounds: 'Ultimi round',
+    noHistory: 'Nessun round.', layoutLabel: 'Layout',
+    layout_auto: 'Auto', layout_grid: 'Griglia', layout_matrix: 'Tabella', layout_focus: 'Focus',
+  },
+};
+
+createApp({
+  setup() {
+    const phase = ref('setup');
+    const extensionEnabled = ref(false);
+    const bonusAlwaysEnabled = ref(false);
+    const newPlayerName = ref('');
+    const players = reactive([]);
+    const currentRound = ref(1);
+    const history = reactive([]);
+    const roundInputs = reactive({});
+    const openBonus = reactive({});
+    const showScores = ref(false);
+    const showLeaveModal = ref(false);
+    const leaveModalAction = ref(null);
+    const showRoundWarning = ref(false);
+    const lang = ref(localStorage.getItem('skLang') || 'fr');
+    const layoutPref = ref(localStorage.getItem('skLayout') || 'auto');
+    const focusedPlayerIdx = ref(0);
+    const columnsTrackRef = ref(null);
+
+    const winWidth = ref(window.innerWidth);
+    const winHeight = ref(window.innerHeight);
+
+    const regulars = reactive(loadRegulars());
+    const editRegulars = ref(false);
+    const pastGames = reactive(loadPastGames());
+    const showResetModal = ref(false);
+    const showRules = ref(false);
+    const openMore = ref(null);
+
+    let nextId = 1;
+    const colorCount = 8;
+    let confettiFrame = null;
+
+    const rulesSections = computed(() => RULES[lang.value] || RULES.fr);
+    const isTablet = computed(() => winWidth.value >= 740 && winHeight.value >= 560);
+    const isTabletLandscape = computed(() => winWidth.value >= 1024 && winHeight.value >= 560);
+
+    const effectiveLayout = computed(() => {
+      if (layoutPref.value !== 'auto') return layoutPref.value;
+      const count = players.length;
+      if (!isTablet.value) return 'grid';
+      if (count <= 4) return 'grid';
+      if (count <= 6) return isTabletLandscape.value ? 'grid' : 'matrix';
+      return 'matrix';
+    });
+
+    const isZeroScrollCandidate = computed(() =>
+      isTablet.value && players.length <= 4 && (effectiveLayout.value === 'grid' || effectiveLayout.value === 'matrix')
+    );
+
+    const gridClass = computed(() => {
+      const n = players.length;
+      if (n <= 2) return 'grid-2';
+      if (n <= 4) return 'grid-3-4';
+      if (n <= 6) return 'grid-5-6';
+      return 'grid-7-8';
+    });
+
+    const quickNumbers = computed(() => {
+      const maxDirect = currentRound.value <= 5 ? currentRound.value : 4;
+      const arr = [];
+      for (let i = 0; i <= maxDirect; i++) arr.push(i);
+      return arr;
+    });
+    const hasMoreTricks = computed(() => currentRound.value > 5);
+
+    function setLayout(mode) {
+      layoutPref.value = mode;
+      try { localStorage.setItem('skLayout', mode); } catch (e) {}
+    }
+
+    function focusOnPlayer(idx) {
+      focusedPlayerIdx.value = idx;
+      const el = columnsTrackRef.value?.children[idx];
+      if (el) el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+
+    function t(key) { return (translations[lang.value] || translations.fr)[key] || key; }
+    function tpl(key, vars) {
+      let s = t(key);
+      for (const [k, v] of Object.entries(vars)) s = s.replace('{' + k + '}', v);
+      return s;
+    }
+    function setLang(l) {
+      lang.value = l;
+      localStorage.setItem('skLang', l);
+      document.documentElement.lang = l;
+    }
+    document.documentElement.lang = lang.value;
+
+    function sameName(a, b) { return a.toLowerCase() === b.toLowerCase(); }
+    function isSeated(name) { return players.some(p => sameName(p.name, name)); }
+    function saveRegulars() { try { localStorage.setItem('skRegulars', JSON.stringify(regulars)); } catch (e) {} }
+
+    function addPlayer() {
+      const name = newPlayerName.value.trim();
+      if (!name || players.length >= 8) return;
+      if (!isSeated(name)) {
+        players.push({ id: nextId++, name, colorIdx: players.length % colorCount });
+        if (!regulars.some(r => sameName(r, name))) { regulars.push(name); saveRegulars(); }
+      }
+      newPlayerName.value = '';
+    }
+
+    function tapRegular(name) {
+      if (editRegulars.value) {
+        regulars.splice(regulars.indexOf(name), 1);
+        saveRegulars();
+        if (!regulars.length) editRegulars.value = false;
+        return;
+      }
+      const seated = players.find(p => sameName(p.name, name));
+      if (seated) return removePlayer(seated.id);
+      if (players.length < 8) players.push({ id: nextId++, name, colorIdx: players.length % colorCount });
+    }
+
+    function movePlayer(i, delta) {
+      const j = i + delta;
+      if (j < 0 || j >= players.length) return;
+      const [p] = players.splice(i, 1);
+      players.splice(j, 0, p);
+      players.forEach((x, k) => { x.colorIdx = k % colorCount; });
+    }
+
+    function removePlayer(id) {
+      const idx = players.findIndex(p => p.id === id);
+      if (idx !== -1) players.splice(idx, 1);
+      players.forEach((p, i) => { p.colorIdx = i % colorCount; });
+    }
+
+    function savePastGames() { try { localStorage.setItem('skPastGames', JSON.stringify(pastGames)); } catch (e) {} }
+    function recordGame() {
+      pastGames.push({ date: Date.now(), ranking: sortedPlayers.value.map(p => ({ name: p.name, score: playerScores.value[p.id] })) });
+      savePastGames();
+    }
+    function resetPastGames() { pastGames.splice(0); savePastGames(); showResetModal.value = false; }
+    function formatDate(d) { return new Date(d).toLocaleString(lang.value, { dateStyle: 'medium', timeStyle: 'short' }); }
+
+    function setTricks(playerId, field, n) { roundInputs[playerId][field] = n; openMore.value = null; }
+    function initInputs(playerId) {
+      roundInputs[playerId] = {
+        bid: 0, won: 0, cards14: 0, mermaidCapSK: false, skCapPirates: 0, pirateCapMermaids: 0,
+        card8: 0, card7: 0, secondCaptured: 0, davyJones: 0, loot: 0, rascalBet: 0,
+      };
+    }
+
+    function startGame() {
+      if (players.length < 2) return;
+      currentRound.value = 1;
+      history.splice(0);
+      players.forEach(p => { initInputs(p.id); openBonus[p.id] = false; });
+      focusedPlayerIdx.value = 0;
+      showScores.value = false;
+      phase.value = 'playing';
+    }
+
+    function toggleBonusPanel(id) { openBonus[id] = !openBonus[id]; }
+    function adjustField(playerId, field, delta, max) {
+      const inp = roundInputs[playerId];
+      const cur = typeof inp[field] === 'boolean' ? (inp[field] ? 1 : 0) : inp[field];
+      inp[field] = Math.max(0, Math.min(max, cur + delta));
+    }
+
+    function getBonusPoints(playerId) {
+      const inp = roundInputs[playerId];
+      if (!inp) return 0;
+      const bidSucceeded = inp.bid === 0 ? inp.won === 0 : inp.won === inp.bid;
+      let bonus = 0;
+      if (inp.bid > 0 && (bidSucceeded || bonusAlwaysEnabled.value)) {
+        bonus += inp.cards14 * 10 + (inp.mermaidCapSK ? 40 : 0) + inp.skCapPirates * 30 + inp.pirateCapMermaids * 20;
+      }
+      if (extensionEnabled.value) {
+        if (inp.bid > 0 && (bidSucceeded || bonusAlwaysEnabled.value)) {
+          bonus += inp.card8 * 5 - inp.card7 * 5 + inp.secondCaptured * 30;
+        }
+        if (inp.rascalBet > 0) bonus += bidSucceeded ? inp.rascalBet : -inp.rascalBet;
+        bonus += inp.loot * 20 + inp.davyJones * 20;
+      }
+      return bonus;
+    }
+
+    function calculateRoundScore(playerId) {
+      const inp = roundInputs[playerId];
+      const r = currentRound.value;
+      const base = inp.bid === 0
+        ? (inp.won === 0 ? 10 * r : -10 * r)
+        : (inp.won === inp.bid ? 20 * inp.bid : -10 * Math.abs(inp.bid - inp.won));
+      return base + getBonusPoints(playerId);
+    }
+
+    function validateRound() {
+      if (totalWonThisRound.value !== currentRound.value) { showRoundWarning.value = true; return; }
+      doValidateRound();
+    }
+    function confirmValidateRound() { showRoundWarning.value = false; doValidateRound(); }
+    function doValidateRound() {
+      const scores = {}, inputsCopy = {};
+      players.forEach(p => {
+        scores[p.id] = calculateRoundScore(p.id);
+        inputsCopy[p.id] = JSON.parse(JSON.stringify(roundInputs[p.id]));
+      });
+      history.push({ scores, inputs: inputsCopy });
+      openMore.value = null;
+      if (currentRound.value >= 10) { recordGame(); phase.value = 'recap'; }
+      else {
+        currentRound.value++;
+        focusedPlayerIdx.value = (currentRound.value - 1) % players.length;
+        players.forEach(p => { initInputs(p.id); openBonus[p.id] = false; });
+      }
+    }
+
+    function goToPreviousRound() {
+      if (!history.length) return;
+      const prev = history.pop();
+      openMore.value = null;
+      if (currentRound.value > 1) currentRound.value--;
+      players.forEach(p => {
+        roundInputs[p.id] = prev.inputs[p.id] ? JSON.parse(JSON.stringify(prev.inputs[p.id])) : initInputs(p.id);
+      });
+    }
+
+    const totalWonThisRound = computed(() => players.reduce((s, p) => s + (roundInputs[p.id]?.won || 0), 0));
+    const playerScores = computed(() => {
+      const totals = {};
+      players.forEach(p => { totals[p.id] = 0; });
+      history.forEach(round => players.forEach(p => { totals[p.id] += round.scores[p.id] || 0; }));
+      return totals;
+    });
+    const sortedPlayers = computed(() => [...players].sort((a, b) => (playerScores.value[b.id] || 0) - (playerScores.value[a.id] || 0)));
+    const recentRounds = computed(() => history.map((round, i) => ({ n: i + 1, round })).reverse());
+    const pastGamesRecent = computed(() => [...pastGames].reverse());
+    const palmares = computed(() => {
+      const map = new Map();
+      pastGames.forEach(g => {
+        const best = Math.max(...g.ranking.map(r => r.score));
+        g.ranking.forEach(r => {
+          const k = r.name.toLowerCase();
+          const cur = map.get(k) || { name: r.name, games: 0, wins: 0, total: 0 };
+          cur.games++; cur.total += r.score; if (r.score === best) cur.wins++;
+          map.set(k, cur);
+        });
+      });
+      return [...map.values()].sort((a, b) => b.wins - a.wins || b.total - a.total);
+    });
+    const starterPlayerId = computed(() => players.length ? players[(currentRound.value - 1) % players.length].id : null);
+    function getRoundScore(pid, idx) { return idx >= history.length ? null : (history[idx].scores[pid] ?? null); }
+    function scoreClass(v) { return v == null ? 'muted' : v > 0 ? 'score-pos' : v < 0 ? 'score-neg' : 'score-zero'; }
+    function newGame() { players.splice(0); history.splice(0); currentRound.value = 1; phase.value = 'setup'; }
+
+    function startConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+      const ctx = canvas.getContext('2d');
+      const colors = ['#d4af37','#f59e0b','#4ade80','#3b82f6','#ec4899','#ef4444','#8b5cf6','#fff'];
+      const particles = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width, y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 12 + 5, h: Math.random() * 6 + 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        speed: Math.random() * 3 + 2, angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.15, drift: (Math.random() - 0.5) * 1.5,
+      }));
+      if (confettiFrame) cancelAnimationFrame(confettiFrame);
+      const draw = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.y += p.speed; p.x += p.drift; p.angle += p.spin;
+          if (p.y > canvas.height) p.y = -p.h;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
+          ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+        });
+        confettiFrame = requestAnimationFrame(draw);
+      };
+      draw();
+      setTimeout(() => { cancelAnimationFrame(confettiFrame); ctx.clearRect(0, 0, canvas.width, canvas.height); }, 6000);
+    }
+    watch(phase, p => { if (p === 'recap') setTimeout(startConfetti, 200); });
+
+    function confirmLeave(action) {
+      if (phase.value === 'playing' && history.length > 0) { leaveModalAction.value = action; showLeaveModal.value = true; }
+      else action();
+    }
+    function leaveModalConfirm() { showLeaveModal.value = false; leaveModalAction.value?.(); leaveModalAction.value = null; }
+    function leaveModalCancel() { showLeaveModal.value = false; leaveModalAction.value = null; }
+
+    function handleResize() { winWidth.value = window.innerWidth; winHeight.value = window.innerHeight; }
+    function handleBeforeUnload(e) { if (phase.value === 'playing' && history.length > 0) { e.preventDefault(); e.returnValue = ''; } }
+
+    onMounted(() => {
+      window.addEventListener('resize', handleResize);
+      window.addEventListener('beforeunload', handleBeforeUnload);
+    });
+    onUnmounted(() => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    });
+
+    return {
+      phase, extensionEnabled, bonusAlwaysEnabled, newPlayerName, players, currentRound, history,
+      roundInputs, openBonus, showScores, showLeaveModal, showRoundWarning, lang,
+      layoutPref, effectiveLayout, setLayout, gridClass, isZeroScrollCandidate,
+      quickNumbers, hasMoreTricks, focusedPlayerIdx, columnsTrackRef, focusOnPlayer,
+      t, tpl, setLang, addPlayer, removePlayer, startGame, toggleBonusPanel,
+      adjustField, getBonusPoints, calculateRoundScore, validateRound, confirmValidateRound, goToPreviousRound,
+      playerScores, sortedPlayers, totalWonThisRound, getRoundScore, scoreClass, starterPlayerId, newGame,
+      confirmLeave, leaveModalConfirm, leaveModalCancel,
+      regulars, editRegulars, isSeated, tapRegular, movePlayer, setTricks, openMore, recentRounds,
+      pastGames, pastGamesRecent, palmares, showResetModal, resetPastGames, formatDate,
+      showRules, rulesSections,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
